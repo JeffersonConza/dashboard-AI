@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Uso de Tokens · /usage</title>
+  <script>
+    // Se ejecuta antes de cargar el CSS para evitar el destello de tema incorrecto (FOUC)
+    (() => {
+      let saved = null;
+      try {
+        saved = localStorage.getItem("dashboard-theme");
+      } catch {
+        // localStorage bloqueado: se usa la preferencia del sistema
+      }
+      const prefersDark =
+        !!window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+      document.documentElement.dataset.theme =
+        saved === "light" || saved === "dark" ? saved : prefersDark ? "dark" : "light";
+    })();
+  </script>
+  <link rel="stylesheet" href="/static/styles.css?v=2" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-title">
+        <h1>Uso de Tokens</h1>
+        <span id="last-updated" class="meta-line">Sin datos aún</span>
+        <div id="next-auto-box" class="next-auto-box" data-mode="idle">
+          <span id="next-auto" class="meta-line next-auto"></span>
+          <div
+            id="next-auto-track"
+            class="auto-progress-track hidden"
+            role="progressbar"
+            aria-label="Tiempo restante para la próxima actualización automática"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-valuenow="100"
+          >
+            <div id="next-auto-fill" class="auto-progress-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button
+          id="btn-theme-toggle"
+          class="btn btn-ghost"
+          type="button"
+          aria-label="Cambiar tema"
+          title="Cambiar tema"
+        >
+          <!-- Icono y texto se muestran por CSS según data-theme: correctos desde el primer pintado -->
+          <svg class="theme-icon icon-sun" aria-hidden="true" focusable="false" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+          <svg class="theme-icon icon-moon" aria-hidden="true" focusable="false" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+          <span class="theme-label-to-light">Claro</span>
+          <span class="theme-label-to-dark">Oscuro</span>
+        </button>
+
+        <label class="select-wrap" title="Actualización automática">
+          <span>Auto</span>
+          <select id="auto-refresh-select" aria-label="Intervalo de actualización automática">
+            <option value="0">Manual</option>
+            <option value="60">1 min</option>
+            <option value="300">5 min</option>
+            <option value="900">15 min</option>
+          </select>
+        </label>
+
+        <button id="btn-open-config" class="btn btn-secondary" type="button">
+          Configurar
+        </button>
+
+        <button id="btn-refresh-all" class="btn btn-primary" type="button">
+          <span class="spinner hidden" id="spinner-all" aria-hidden="true"></span>
+          <span>Actualizar</span>
+        </button>
+      </div>
+    </header>
+
+    <section id="next-reset-bar" class="next-reset-bar hidden" aria-label="Próximo reinicio de cuota">
+      <div id="next-reset-content" class="next-reset-content"></div>
+      <!-- Botón fijo (no se regenera con el contenido): conserva el foco del teclado al refrescar -->
+      <button id="btn-refresh-next" class="btn btn-secondary btn-sm" type="button" aria-label="Actualizar ambos asistentes">
+        <span class="spinner hidden" id="spinner-next" aria-hidden="true"></span>
+        <span>Actualizar</span>
+      </button>
+    </section>
+
+    <main class="panels-grid">
+      <!-- ANTIGRAVITY CLI -->
+      <section class="provider-card" id="panel-antigravity">
+        <div class="provider-header">
+          <div class="provider-heading">
+            <div class="provider-title-row">
+              <span class="provider-dot agy" aria-hidden="true"></span>
+              <h2>Antigravity CLI</h2>
+              <span class="status-badge" id="agy-status-badge" aria-live="polite">En espera</span>
+            </div>
+            <div class="provider-meta" id="agy-meta">
+              <span>Sesión monitoreada</span>
+            </div>
+          </div>
+          <button id="btn-refresh-agy" class="btn btn-secondary btn-sm" type="button">
+            <span class="spinner hidden" id="spinner-agy" aria-hidden="true"></span>
+            <span>Actualizar</span>
+          </button>
+        </div>
+
+        <button
+          class="command-chip"
+          data-copy-target="agy-command-text"
+          type="button"
+          title="Copiar comando para retomar la conversación"
+        >
+          <code id="agy-command-text">agy --conversation=...</code>
+          <span class="copy-hint">Copiar</span>
+        </button>
+
+        <div id="agy-error-box" class="alert-error hidden" role="alert"></div>
+
+        <div id="agy-content" class="provider-body">
+          <div class="empty-state">
+            Pulsa <strong>Actualizar</strong> para consultar <code>/usage</code> en Antigravity CLI.
+          </div>
+        </div>
+
+        <details class="disclosure">
+          <summary>
+            <span>Ver salida <code>/usage</code></span>
+          </summary>
+          <div class="disclosure-body">
+            <div class="terminal-toolbar">
+              <span class="terminal-label">Captura limpia</span>
+              <button class="btn-mini" id="agy-copy-raw" type="button">Copiar</button>
+            </div>
+            <pre id="agy-raw-output" class="terminal-screen" tabindex="0" data-empty="1">Sin captura todavía.</pre>
+          </div>
+        </details>
+      </section>
+
+      <!-- CLAUDE CODE -->
+      <section class="provider-card" id="panel-claude">
+        <div class="provider-header">
+          <div class="provider-heading">
+            <div class="provider-title-row">
+              <span class="provider-dot claude" aria-hidden="true"></span>
+              <h2>Claude Code</h2>
+              <span class="status-badge" id="claude-status-badge" aria-live="polite">En espera</span>
+            </div>
+            <div class="provider-meta" id="claude-meta">
+              <span>Sesión monitoreada</span>
+            </div>
+          </div>
+          <button id="btn-refresh-claude" class="btn btn-secondary btn-sm" type="button">
+            <span class="spinner hidden" id="spinner-claude" aria-hidden="true"></span>
+            <span>Actualizar</span>
+          </button>
+        </div>
+
+        <button
+          class="command-chip"
+          data-copy-target="claude-command-text"
+          type="button"
+          title="Copiar comando para retomar la sesión"
+        >
+          <code id="claude-command-text">claude --resume ...</code>
+          <span class="copy-hint">Copiar</span>
+        </button>
+
+        <div id="claude-error-box" class="alert-error hidden" role="alert"></div>
+
+        <div id="claude-content" class="provider-body">
+          <div class="empty-state">
+            Pulsa <strong>Actualizar</strong> para consultar <code>/usage</code> en Claude Code.
+          </div>
+        </div>
+
+        <details class="disclosure">
+          <summary>
+            <span>Ver salida <code>/usage</code></span>
+          </summary>
+          <div class="disclosure-body">
+            <div class="terminal-toolbar">
+              <span class="terminal-label">Captura limpia</span>
+              <button class="btn-mini" id="claude-copy-raw" type="button">Copiar</button>
+            </div>
+            <pre id="claude-raw-output" class="terminal-screen" tabindex="0" data-empty="1">Sin captura todavía.</pre>
+          </div>
+        </details>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL DE CONFIGURACIÓN -->
+  <div id="config-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="config-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="config-modal-title">Configurar sesiones</h3>
+        <button id="btn-close-config" class="btn-icon" type="button" aria-label="Cerrar">✕</button>
+      </div>
+      <form id="config-form" class="modal-form">
+        <label>
+          <span>Antigravity CLI — Conversation ID (<code>agy --conversation=...</code>)</span>
+          <input type="text" id="cfg-agy-id" placeholder="p. ej. a1b2c3d4-e5f6-7890-abcd-ef1234567890 (opcional)" />
+        </label>
+        <label>
+          <span>Claude Code — Session ID (<code>claude --resume ...</code>)</span>
+          <input type="text" id="cfg-claude-id" placeholder="p. ej. f0e1d2c3-b4a5-6789-0123-456789abcdef (opcional)" />
+        </label>
+        <label>
+          <span>Directorio de trabajo (<code>workdir</code>)</span>
+          <input type="text" id="cfg-workdir" placeholder="Directorio del proyecto (por defecto: actual)" />
+        </label>
+        <label>
+          <span>Auto-refresco (segundos, 0 = manual; mínimo 30, máximo 86400)</span>
+          <input type="number" id="cfg-auto-refresh" min="0" max="86400" step="1" value="0" />
+        </label>
+        <div id="config-error" class="alert-error hidden" role="alert"></div>
+        <div class="modal-footer">
+          <button id="btn-cancel-config" class="btn btn-secondary" type="button">Cancelar</button>
+          <button id="btn-save-config" class="btn btn-secondary" type="submit">Guardar</button>
+          <button id="btn-save-and-refresh" class="btn btn-primary" type="button">Guardar y actualizar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="sr-status" class="sr-only" role="status" aria-live="polite"></div>
+
+  <script src="/static/app.js?v=2"></script>
+</body>
+</html>

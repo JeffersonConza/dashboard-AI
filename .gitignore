@@ -1,0 +1,40 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Pytest / testing artifacts
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Application cache, logs and process IDs
+.cache/
+*.log
+*.pid
+*.tmp
+
+# Local configuration with personal session IDs / absolute paths
+config.json
+
+# Local reference notes with specific session IDs
+antigravity-cli.txt
+claude_code.txt
+*.txt
+!requirements.txt
+
+# Draft screenshots directory (Vista.png in root is the public asset)
+Vista/
+
+# Operating System and IDE files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

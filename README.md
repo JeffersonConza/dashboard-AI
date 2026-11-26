@@ -1,0 +1,132 @@
+# Panel de Uso de Tokens y Cuotas (`/usage`)
+
+Panel web local en FastAPI para consultar y visualizar el porcentaje de cuota disponible reportado por **`/usage`** en **Antigravity CLI (`agy`)** y **Claude Code (`claude`)**.
+
+![Vista del Panel](Vista.png)
+
+## Instalación rápida (Quickstart)
+
+```bash
+# 1. Clonar el repositorio
+git clone https://github.com/JeffersonConza/dashboard-AI.git
+cd dashboard-AI
+
+# 2. Instalar dependencias Python
+pip install -r requirements.txt
+
+# 3. (Opcional) Copiar la plantilla de configuración
+cp config.example.json config.json
+
+# 4. Iniciar el servidor
+./start.sh
+```
+
+Abre tu navegador en `http://localhost:8080`.
+
+## Características principales
+
+- **Interfaz minimalista con modo claro / oscuro**: alterna entre tema claro y oscuro desde el botón superior (guarda tu preferencia en `localStorage` o sigue la preferencia del sistema `prefers-color-scheme`).
+- **Actualización al abrir**: al abrir el panel (doble clic en el lanzador o recarga) se consultan ambos CLIs automáticamente, salvo que las dos capturas tengan menos de 1 minuto.
+- **Cuenta regresiva**: bajo el título se muestra una pequeña barra animada con el tiempo restante para la próxima actualización automática (se reinicia tras cada actualización general).
+- **Botones independientes**: el **Actualizar** de cada tarjeta y el de la barra de próximo reinicio solo consultan su asistente; el botón general consulta ambos.
+- **Barra de próximo reinicio**: destaca en la parte superior el límite/modelo más próximo a reiniciarse (o vencido), con barra de progreso de la ventana y botón **Actualizar** propio.
+- **Estándar unificado entre ambos asistentes**:
+  - Muestra primero la cuota actual (`Límite de 5 horas`) y luego la semanal (`Límite semanal`).
+  - Grupos normalizados (`Modelos Gemini`, `Modelos Claude y GPT`, `Modelos Claude`).
+  - Horas en formato **12h `am/pm`** (solo hora y minutos, sin segundos) y tiempos restantes en horas/minutos (o días/horas si superan 24h), sin mostrar región horaria.
+- **Privacidad**: sanea correos electrónicos y metadatos de cuenta tanto en la caché (`.cache/last_snapshot.json`) como en las salidas capturadas de `/usage`.
+- **Desplegables colapsados por defecto**: salida limpia de `/usage` de cada CLI y, en Claude Code, desglose por modelo y consejos de uso.
+- **Comandos de reanudación** (`agy --conversation=…`, `claude --resume …`) que se copian con un clic.
+
+## Requisitos
+
+- Python 3.10+ (dependencias en `requirements.txt`: `fastapi`, `uvicorn`, `pydantic`).
+- `agy` (Antigravity CLI) y/o `claude` (Claude Code) instalados y autenticados en el entorno (Linux o WSL).
+
+## Inicio rápido en Windows (doble clic)
+
+En la carpeta del proyecto:
+
+- **`Abrir Panel AI.vbs`**: con doble clic enciende el servidor dentro de WSL (distro predeterminada) si aún no estaba activo, sin consola visible, y abre `http://localhost:8080` en tu navegador. El servidor queda corriendo en un `wsl.exe` oculto (`scripts/panel-ctl.sh run`), así WSL no apaga la distro por inactividad.
+- **`Detener Panel AI.vbs`**: detiene limpiamente el servidor iniciado por los lanzadores o por `panel-ctl.sh`. Si el panel se abrió con `./start.sh`, avisa y no lo toca: ciérralo desde esa terminal.
+- **`Instalar Acceso Directo.bat`**: menú opcional para crear un acceso directo en el Escritorio o activar/desactivar el inicio automático en segundo plano al iniciar sesión en Windows. El inicio automático **no** se activa por defecto.
+
+Los lanzadores usan la distro predeterminada de WSL (`wsl -l -v` la marca con `*`) y el puerto `8080`.
+Para otros valores, ejecuta
+`powershell -File scripts\launch.ps1 -Action start -Distro Ubuntu -Port 9090`.
+
+Si algo falla, se muestra un aviso: puerto ocupado por otro programa, servidor que no
+responde a tiempo, etc. El registro del servidor está en `.cache\server.log`.
+
+## Inicio rápido en terminal WSL
+
+En primer plano:
+
+```bash
+./start.sh
+```
+
+Luego abre `http://localhost:8080` (puedes cambiar el puerto con `PORT=9090 ./start.sh`).
+
+Para controlarlo en segundo plano desde WSL:
+
+```bash
+scripts/panel-ctl.sh start   # inicia en segundo plano
+scripts/panel-ctl.sh run     # ejecuta en primer plano (usado por los lanzadores de Windows)
+scripts/panel-ctl.sh status  # muestra el estado actual
+scripts/panel-ctl.sh stop    # detiene el servidor
+```
+
+Acepta `PORT` y `HOST` como variables de entorno (`PORT=9090 scripts/panel-ctl.sh start`).
+Guarda el PID en `.cache/server-<puerto>.pid` y el registro en `.cache/server.log`.
+
+| Código de salida | Significado |
+|---|---|
+| `0` | Correcto (incluye «ya estaba en marcha» y «no estaba en marcha») |
+| `1` | Falló el arranque, o `status`: detenido |
+| `2` | Uso o `PORT` no válidos |
+| `3` | El puerto está ocupado por otro programa que no es el panel |
+| `4` | `stop`: el panel responde, pero no lo inició este script (p. ej. `./start.sh`) |
+
+## Configuración (`config.json`)
+
+Puedes editar los IDs de conversación/sesión desde el botón **Configurar** en el panel web o directamente en `config.json`:
+
+- `antigravity_conversation_id`: ID para retomar con `agy --conversation=<id>`.
+- `claude_session_id`: ID para retomar con `claude --resume <id>`.
+- `workdir`: Directorio de trabajo desde donde se ejecutan los CLIs (debe existir; se guarda como ruta absoluta).
+- `auto_refresh_seconds`: Intervalo automático en segundos (`0` = manual). Los valores de `1` a `29` se suben a `30`; el máximo es `86400` (la API rechaza valores mayores o negativos).
+
+Los IDs admiten hasta 128 caracteres: letras, números, `.`, `_`, `:` y `-`. No pueden empezar por `-`
+(así no se pueden colar opciones del CLI como `--dangerously-skip-permissions`).
+
+## Endpoints principales
+
+- `GET /`: Interfaz web del panel.
+- `GET /api/status`: Devuelve la configuración actual y el último snapshot guardado en `.cache/last_snapshot.json`.
+- `POST /api/refresh?provider=all|antigravity|claude`: Ejecuta `/usage` en PTY en vivo y actualiza el snapshot.
+- `GET /api/config` y `POST /api/config`: Lee o actualiza `config.json`.
+
+Si se pide una actualización mientras otra del mismo CLI está en curso, se espera
+a esa captura en lugar de lanzar una segunda.
+
+## Seguridad
+
+- Por defecto escucha solo en `127.0.0.1`. Los endpoints `POST` lanzan `agy`/`claude`
+  y modifican `config.json`, por eso el servidor rechaza peticiones con una cabecera
+  `Host` ajena (DNS rebinding) y `POST` desde otro origen (CSRF).
+- Para abrirlo desde otro nombre de host, añádelo con
+  `DASHBOARD_ALLOWED_HOSTS=mi-host ./start.sh`.
+- `HOST=0.0.0.0` lo expone a la red **sin autenticación**: úsalo solo en redes de confianza.
+
+## Pruebas
+
+```bash
+bash -n scripts/panel-ctl.sh
+python3 -m pytest test_dashboard.py -v
+node --check static/app.js
+```
+
+## Licencia
+
+Distribuido bajo la Licencia MIT. Para más detalles, consulta el archivo [LICENSE](LICENSE).

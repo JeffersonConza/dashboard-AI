@@ -1,0 +1,12 @@
+# Finales de línea fijos, sin importar core.autocrlf de quien clone.
+# Con Git para Windows (autocrlf=true) los .sh saldrían con CRLF y bash en WSL
+# fallaría con "$'\r': command not found".
+* text=auto
+*.sh text eol=lf
+*.py text eol=lf
+# cmd.exe necesita CRLF (test_dashboard.py lo comprueba)
+*.bat text eol=crlf
+*.vbs text eol=crlf
+# launch.ps1 lleva BOM UTF-8 para PowerShell 5.1: no tocar sus bytes
+*.ps1 -text
+*.png binary
