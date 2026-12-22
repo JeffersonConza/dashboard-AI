@@ -7,7 +7,7 @@ param(
     # Vacío = distro predeterminada de WSL
     [string]$Distro = "",
     [ValidateRange(1, 65535)]
-    [int]$Port = 8080
+    [int]$Port = 8081
 )
 
 $ErrorActionPreference = "Stop"
@@ -82,8 +82,29 @@ function Test-PanelReady {
     }
 }
 
+function Find-AlternativePort {
+    # Si 8080 está bloqueado por otro servicio, prueba 8081..8085
+    foreach ($p in ($Port..($Port + 5))) {
+        try {
+            $resp = Invoke-WebRequest -Uri "http://127.0.0.1:$p/api/status" -UseBasicParsing -TimeoutSec 1
+            if ($resp.StatusCode -eq 200 -and $resp.Content -match '"snapshots"') {
+                return $p
+            }
+        } catch {}
+    }
+    return $null
+}
+
 function Start-PanelServer {
     if (Test-PanelReady) { return @{ Ok = $true } }
+
+    # Si el panel ya está corriendo en otro puerto cercano
+    $alt = Find-AlternativePort
+    if ($alt) {
+        $script:Port = $alt
+        $script:Url = "http://localhost:$alt/"
+        return @{ Ok = $true }
+    }
 
     # "run" deja el servidor en primer plano dentro de un wsl.exe oculto que
     # sigue vivo al cerrar este script: mientras exista, WSL no apaga la distro

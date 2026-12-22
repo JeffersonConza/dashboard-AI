@@ -16,12 +16,16 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from collectors import (
+    append_history,
     collect_antigravity,
     collect_claude,
     load_cache,
     load_config,
+    load_history,
+    preserve_last_claude_stats,
     save_cache,
     save_config,
+    seed_history_from_cache,
 )
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -74,6 +78,10 @@ _LOCKS: dict[str, asyncio.Lock] = {
     "claude": asyncio.Lock(),
 }
 _CACHE: dict[str, Any] = load_cache()
+try:
+    seed_history_from_cache(_CACHE)
+except OSError:
+    pass  # sin historial inicial: se irá llenando con cada captura
 
 
 class ConfigUpdate(BaseModel):
@@ -118,11 +126,16 @@ async def _refresh_provider(name: str, cfg: dict[str, Any]) -> dict[str, Any]:
                 str(cfg.get("claude_session_id") or ""),
                 workdir,
             )
+            result = preserve_last_claude_stats(result, _CACHE.get("claude"))
         _CACHE[name] = result
         try:
             await asyncio.to_thread(save_cache, dict(_CACHE))
         except OSError:
             pass  # la caché en memoria sigue siendo válida
+        try:
+            await asyncio.to_thread(append_history, result)
+        except OSError:
+            pass  # el historial es opcional: nunca debe romper la actualización
         return result
 
 
@@ -147,6 +160,15 @@ async def refresh_usage(
     targets = ["antigravity", "claude"] if provider == "all" else [provider]
     await asyncio.gather(*(_refresh_provider(t, cfg) for t in targets))
     return _status_payload()
+
+
+@app.get("/api/history")
+async def get_history(
+    hours: float = Query(24, gt=0, le=24 * 30)
+) -> dict[str, Any]:
+    """Devuelve el % disponible de cada límite en las últimas `hours` horas."""
+    points = await asyncio.to_thread(load_history, hours)
+    return {"hours": hours, "points": points}
 
 
 @app.get("/api/config")

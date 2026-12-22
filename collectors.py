@@ -14,6 +14,7 @@ import signal
 import struct
 import tempfile
 import termios
+import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -143,6 +144,11 @@ def sanitize_snapshot(snapshot: Any) -> Any:
         parsed = {k: v for k, v in parsed.items() if k not in _PRIVATE_PARSED_KEYS}
         if isinstance(parsed.get("raw_panel"), str):
             parsed["raw_panel"] = sanitize_raw_panel(parsed["raw_panel"])
+        if isinstance(parsed.get("stats"), dict):
+            stats = dict(parsed["stats"])
+            if isinstance(stats.get("raw_stats"), str):
+                stats["raw_stats"] = sanitize_raw_panel(stats["raw_stats"])
+            parsed["stats"] = stats
         snapshot = {**snapshot, "parsed": parsed}
     return snapshot
 
@@ -170,6 +176,156 @@ def save_cache(data: dict[str, Any]) -> None:
         "claude": sanitize_snapshot(data.get("claude")),
     }
     _atomic_write_json(CACHE_PATH, payload)
+
+
+# ---- Historial de cuotas (.cache/history.jsonl) ----
+# Una línea JSON por captura correcta, solo con números y claves fijas: nunca
+# texto de la salida del CLI (así no puede filtrarse ningún dato personal).
+HISTORY_PATH = CACHE_DIR / "history.jsonl"
+HISTORY_MAX_AGE_DAYS = 30
+HISTORY_MAX_LINES = 8000
+_HISTORY_LOCK = threading.Lock()  # Antigravity y Claude pueden terminar a la vez
+
+
+def _slug(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", (text or "").lower()).strip("-") or "x"
+
+
+def _history_kind(label: str) -> str:
+    lower = (label or "").lower()
+    if "extra usage" in lower:
+        return "extra"
+    if "five hour" in lower or "5-hour" in lower or "5 hour" in lower or "session" in lower:
+        return "five_hour"
+    if "week" in lower:
+        m = re.search(r"\b(sonnet|opus|haiku)\b", lower)
+        return f"weekly_{m.group(1)}" if m else "weekly"
+    return _slug(label)
+
+
+def history_series(snapshot: Any) -> list[dict[str, Any]]:
+    """Convierte un snapshot en puntos {key, group, kind, remaining_pct}."""
+    if not isinstance(snapshot, dict) or not snapshot.get("ok"):
+        return []
+    provider = snapshot.get("provider")
+    parsed = snapshot.get("parsed") or {}
+    out: list[dict[str, Any]] = []
+
+    def _add(group: str, label: str, remaining: Any) -> None:
+        if not isinstance(remaining, (int, float)):
+            return
+        kind = _history_kind(label)
+        out.append(
+            {
+                "key": f"{provider}:{_slug(group)}:{kind}",
+                "group": group,
+                "kind": kind,
+                "remaining_pct": round(float(remaining), 2),
+            }
+        )
+
+    if provider == "antigravity":
+        for grp in parsed.get("groups") or []:
+            for lim in grp.get("limits") or []:
+                _add(str(grp.get("name") or ""), str(lim.get("label") or ""), lim.get("remaining_pct"))
+    elif provider == "claude":
+        for lim in parsed.get("limits") or []:
+            _add("CLAUDE CODE", str(lim.get("label") or ""), lim.get("remaining_pct"))
+    return out
+
+
+def append_history(snapshot: Any) -> bool:
+    """Añade la captura al historial. Devuelve False si no había nada que guardar."""
+    series = history_series(snapshot)
+    if not series:
+        return False
+    record = {
+        "t": snapshot.get("captured_at") or _now_iso(),
+        "provider": snapshot.get("provider"),
+        "series": series,
+    }
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    with _HISTORY_LOCK:
+        with HISTORY_PATH.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(record, ensure_ascii=False) + "\n")
+        _prune_history()
+    return True
+
+
+def _read_history_records() -> list[dict[str, Any]]:
+    if not HISTORY_PATH.is_file():
+        return []
+    records: list[dict[str, Any]] = []
+    try:
+        with HISTORY_PATH.open(encoding="utf-8") as fh:
+            for line in fh:
+                try:
+                    rec = json.loads(line)
+                except ValueError:
+                    continue  # línea a medias (p. ej. corte de luz): se ignora
+                if isinstance(rec, dict) and isinstance(rec.get("series"), list):
+                    records.append(rec)
+    except OSError:
+        return []
+    return records
+
+
+def _record_time(rec: dict[str, Any]) -> datetime | None:
+    try:
+        ts = datetime.fromisoformat(str(rec.get("t")))
+    except ValueError:
+        return None
+    return ts if ts.tzinfo else ts.replace(tzinfo=timezone.utc)
+
+
+def _prune_history() -> None:
+    """Recorta el archivo cuando crece: máximo 30 días y 8000 capturas."""
+    try:
+        size = HISTORY_PATH.stat().st_size
+    except OSError:
+        return
+    if size < 256 * 1024:
+        return
+    cutoff = datetime.now(timezone.utc).timestamp() - HISTORY_MAX_AGE_DAYS * 86400
+    kept = [
+        r
+        for r in _read_history_records()
+        if (ts := _record_time(r)) is not None and ts.timestamp() >= cutoff
+    ][-HISTORY_MAX_LINES:]
+    fd, tmp = tempfile.mkstemp(dir=str(CACHE_DIR), prefix=".history.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            for r in kept:
+                fh.write(json.dumps(r, ensure_ascii=False) + "\n")
+        os.replace(tmp, HISTORY_PATH)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
+def load_history(hours: float = 24.0) -> list[dict[str, Any]]:
+    """Capturas de las últimas `hours` horas, ordenadas por fecha."""
+    cutoff = datetime.now(timezone.utc).timestamp() - max(0.0, hours) * 3600
+    out = []
+    for rec in _read_history_records():
+        ts = _record_time(rec)
+        if ts is not None and ts.timestamp() >= cutoff:
+            out.append((ts.timestamp(), rec))
+    out.sort(key=lambda pair: pair[0])
+    return [rec for _, rec in out]
+
+
+def seed_history_from_cache(cache: dict[str, Any]) -> None:
+    """Si aún no hay historial, arranca con las capturas guardadas en caché."""
+    if HISTORY_PATH.is_file() and HISTORY_PATH.stat().st_size > 0:
+        return
+    snaps = [s for s in (cache.get("antigravity"), cache.get("claude")) if isinstance(s, dict)]
+    snaps.sort(key=lambda s: str(s.get("captured_at") or ""))
+    for snap in snaps:
+        append_history(snap)
 
 
 def resolve_binary(name: str) -> str:
@@ -208,6 +364,10 @@ def capture_cli_usage(
     settle_seconds: float = 1.2,
     cols: int = 150,
     rows: int = 55,
+    extra_capture_key: bytes | None = None,
+    extra_done_check: Callable[[str, float], bool] | None = None,
+    max_extra_wait: float = 5.0,
+    extra_settle_seconds: float = 0.8,
 ) -> dict[str, Any]:
     """Ejecuta un CLI interactivo en un PTY, envía '/usage' y captura la pantalla."""
     started = time.monotonic()
@@ -220,6 +380,7 @@ def capture_cli_usage(
             "ok": False,
             "pre_screen": "",
             "screen": "",
+            "extra_screen": "",
             "elapsed_seconds": 0.0,
             "command_display": command_display,
             "error": str(exc),
@@ -247,6 +408,7 @@ def capture_cli_usage(
             "ok": False,
             "pre_screen": "",
             "screen": "",
+            "extra_screen": "",
             "elapsed_seconds": round(time.monotonic() - started, 2),
             "command_display": command_display,
             "error": f"No se pudo iniciar el proceso: {exc}",
@@ -334,6 +496,7 @@ def capture_cli_usage(
             _read_step(min(0.08, max(0.01, end - time.monotonic())))
 
     pre_screen = ""
+    extra_screen = ""
     error_msg: str | None = None
 
     try:
@@ -421,6 +584,44 @@ def capture_cli_usage(
                 else "No se pudo detectar la salida completa de /usage dentro del tiempo límite."
             )
 
+        # Fase 4 (opcional): Navegar a una pestaña secundaria (ej. Stats con →)
+        if not error_msg and extra_capture_key and extra_done_check and not eof:
+            try:
+                os.write(master, extra_capture_key)
+                extra_start = time.monotonic()
+                extra_deadline = extra_start + max_extra_wait
+                extra_done_since: float | None = None
+                extra_last_rendered = final_screen
+
+                while time.monotonic() < extra_deadline and not eof:
+                    _read_step(0.08)
+                    current_rendered = screen.render()
+                    elapsed_extra = time.monotonic() - extra_start
+
+                    if current_rendered != extra_last_rendered:
+                        extra_last_rendered = current_rendered
+                        last_data_at = time.monotonic()
+
+                    if extra_done_check(current_rendered, elapsed_extra):
+                        if extra_done_since is None:
+                            extra_done_since = time.monotonic()
+                        if (
+                            time.monotonic() - last_data_at >= extra_settle_seconds
+                            and time.monotonic() - extra_done_since
+                            >= min(0.4, extra_settle_seconds)
+                        ):
+                            break
+                    else:
+                        extra_done_since = None
+
+                candidate_extra = screen.render()
+                if extra_done_check(
+                    candidate_extra, time.monotonic() - extra_start
+                ):
+                    extra_screen = candidate_extra
+            except OSError:
+                extra_screen = ""
+
     except Exception as exc:
         final_screen = screen.render()
         error_msg = f"Error durante la captura PTY: {exc}"
@@ -470,6 +671,7 @@ def capture_cli_usage(
         "ok": error_msg is None,
         "pre_screen": pre_screen,
         "screen": final_screen,
+        "extra_screen": extra_screen,
         "elapsed_seconds": elapsed,
         "command_display": command_display,
         "error": error_msg,
@@ -519,7 +721,11 @@ def parse_antigravity_usage(
 
     for idx in range(start_idx + 1, len(lines)):
         stripped = lines[idx].strip()
-        if "↑/↓ Scroll" in stripped or "esc Close" in stripped:
+        if (
+            "↑/↓ Scroll" in stripped
+            or "esc Close" in stripped
+            or re.fullmatch(r"\(\d+\s+of\s+\d+\s+lines\)", stripped)
+        ):
             end_idx = idx
             break
 
@@ -529,6 +735,12 @@ def parse_antigravity_usage(
         if l.strip() and not l.lstrip().lower().startswith("account:")
     ]
     raw_panel = sanitize_raw_panel("\n".join(panel_lines))
+    note_parts = [
+        l.strip().lstrip("│").strip()
+        for l in panel_lines
+        if l.strip().startswith("│")
+    ]
+    quota_note = " ".join(part for part in note_parts if part)
 
     # Parsear grupos de modelos y sus límites
     groups: list[dict[str, Any]] = []
@@ -563,7 +775,9 @@ def parse_antigravity_usage(
             continue
 
         if current_group is not None and "Limit Remaining" in line:
-            label = line
+            # Cortar lo que venga pegado detrás (p. ej. el spinner "thinking"
+            # del CLI redibujado en la misma fila: "...Limit Remainingthinking")
+            label = line[: line.index("Limit Remaining") + len("Limit Remaining")]
             remaining_pct: float | None = None
             reset_text = ""
 
@@ -597,6 +811,7 @@ def parse_antigravity_usage(
     return {
         "conversation_tokens": conversation_tokens,
         "groups": groups,
+        "quota_note": quota_note,
         "raw_panel": raw_panel,
     }
 
@@ -654,6 +869,29 @@ def collect_antigravity(conversation_id: str, workdir: str) -> dict[str, Any]:
     }
 
 
+def claude_bottom_panel(text: str) -> str:
+    """Devuelve el panel de Claude Code anclado al pie de la pantalla, o "".
+
+    El panel real (/usage o Stats) siempre termina en una línea con
+    "esc to close" entre las últimas líneas visibles. Si esa línea aparece más
+    arriba, es historial de la conversación y se ignora.
+    """
+    lines = [line.rstrip() for line in (text or "").splitlines()]
+    non_empty = [i for i, line in enumerate(lines) if line.strip()]
+    footer = next(
+        (i for i in reversed(non_empty[-3:]) if "esc to close" in lines[i].lower()),
+        None,
+    )
+    if footer is None:
+        return ""
+    start = 0
+    for i in range(footer, -1, -1):
+        if "Settings" in lines[i] and ("Usage" in lines[i] or "Stats" in lines[i]):
+            start = i
+            break
+    return "\n".join(lines[start : footer + 1])
+
+
 def _translate_claude_limit(label: str) -> str:
     lower = label.lower()
     if "current session" in lower:
@@ -669,8 +907,45 @@ def _translate_claude_limit(label: str) -> str:
     return label
 
 
+def _parse_claude_elapsed(elapsed_text: str) -> float | None:
+    """Calcula el porcentaje de ventana transcurrida desde '1h 10m of 5h' o 'day 3 of 7'."""
+    text = (elapsed_text or "").strip()
+    if not text:
+        return None
+    m_time = re.search(
+        r"(?:(\d+)\s*d)?\s*(?:(\d+)\s*h)?\s*(?:(\d+)\s*m)?\s+of\s+(\d+(?:\.\d+)?)\s*([hd])\b",
+        text,
+        re.IGNORECASE,
+    )
+    if m_time and (m_time.group(1) or m_time.group(2) or m_time.group(3)):
+        days = int(m_time.group(1) or 0)
+        hours = int(m_time.group(2) or 0)
+        mins = int(m_time.group(3) or 0)
+        elapsed_mins = (days * 24 + hours) * 60 + mins
+        total_val = float(m_time.group(4))
+        total_mins = total_val * (1440.0 if m_time.group(5).lower() == "d" else 60.0)
+        if total_mins > 0:
+            pct = max(0.0, min(100.0, (elapsed_mins / total_mins) * 100.0))
+            return round(pct, 1)
+
+    m_day = re.search(
+        r"\bday\s+(\d+(?:\.\d+)?)\s+of\s+(\d+(?:\.\d+)?)\b",
+        text,
+        re.IGNORECASE,
+    )
+    if m_day:
+        cur_day = float(m_day.group(1))
+        total_days = float(m_day.group(2))
+        if total_days > 0:
+            pct = max(0.0, min(100.0, (cur_day / total_days) * 100.0))
+            return round(pct, 1)
+    return None
+
+
 def parse_claude_usage(screen_text: str) -> dict[str, Any]:
     """Extrae cuotas, tiempos de reinicio, costo y desglose por modelo de Claude Code."""
+    # Preferir el panel anclado al pie: lo de arriba es historial de la conversación
+    screen_text = claude_bottom_panel(screen_text) or screen_text
     lines = [line.rstrip() for line in screen_text.splitlines()]
 
     # Delimitar el panel limpio de /usage
@@ -691,7 +966,7 @@ def parse_claude_usage(screen_text: str) -> dict[str, Any]:
                 break
 
     for idx in range(start_idx + 1, len(lines)):
-        if "Esc to close" in lines[idx]:
+        if "esc to close" in lines[idx].lower():
             end_idx = idx + 1
             break
 
@@ -705,6 +980,9 @@ def parse_claude_usage(screen_text: str) -> dict[str, Any]:
         r"([\d.,]+[kKmMbB]?)\s*cache read,\s*([\d.,]+[kKmMbB]?)\s*cache write\s*\(([^)]+)\)"
     )
     contrib_re = re.compile(r"^(\d+%)\s+(.+)$")
+    # Tablas tipo "Skills                  % of usage" / "/dataviz       16%"
+    table_head_re = re.compile(r"^(\S.*?)\s{2,}%\s+of\s+usage$", re.IGNORECASE)
+    table_row_re = re.compile(r"^(\S.*?)\s{2,}(\d+(?:\.\d+)?%)$")
 
     session_info: dict[str, Any] = {
         "estimated_cost": None,
@@ -714,6 +992,11 @@ def parse_claude_usage(screen_text: str) -> dict[str, Any]:
         "models": [],
     }
     contributors: list[dict[str, str]] = []
+    contributors_window = ""
+    contributors_note = ""
+    usage_tables: list[dict[str, Any]] = []
+    current_table: dict[str, Any] | None = None
+    last_contrib_indent: int | None = None
 
     in_contributing = False
     in_session = False
@@ -740,6 +1023,11 @@ def parse_claude_usage(screen_text: str) -> dict[str, Any]:
                 if nxt.startswith("Resets") or "reset" in nxt.lower():
                     reset_text = nxt
 
+            elapsed_text = ""
+            if "·" in reset_text:
+                elapsed_text = reset_text.split("·", 1)[1].strip()
+            window_elapsed_pct = _parse_claude_elapsed(elapsed_text)
+
             limits.append(
                 {
                     "label": label,
@@ -747,6 +1035,8 @@ def parse_claude_usage(screen_text: str) -> dict[str, Any]:
                     "used_pct": used_pct,
                     "remaining_pct": remaining_pct,
                     "reset_text": reset_text,
+                    "elapsed_text": elapsed_text,
+                    "window_elapsed_pct": window_elapsed_pct,
                 }
             )
             continue
@@ -763,17 +1053,51 @@ def parse_claude_usage(screen_text: str) -> dict[str, Any]:
             in_models = False
             continue
 
-        if s.startswith("Esc to close") or s.startswith("←/→"):
+        if s.lower().startswith("esc to close") or s.startswith("←/→"):
             in_contributing = False
             in_session = False
             in_models = False
             continue
 
         if in_contributing:
+            indent = len(raw_line) - len(raw_line.lstrip())
+            if s.lower().startswith("approximate"):
+                last_contrib_indent = None
+                continue
+            if s.startswith(("Last ", "Past ")):
+                contributors_window = s
+                last_contrib_indent = None
+                continue
+            m_head = table_head_re.match(s)
+            if m_head:
+                current_table = {"title": m_head.group(1).strip(), "rows": []}
+                usage_tables.append(current_table)
+                last_contrib_indent = None
+                continue
+            m_row = table_row_re.match(s) if current_table is not None else None
+            if m_row:
+                current_table["rows"].append(
+                    {"name": m_row.group(1).strip(), "pct": m_row.group(2)}
+                )
+                continue
             m_contrib = contrib_re.match(s)
             if m_contrib:
+                current_table = None
                 contributors.append(
                     {"pct": m_contrib.group(1), "tip": m_contrib.group(2).strip()}
+                )
+                last_contrib_indent = indent
+            elif (
+                contributors
+                and last_contrib_indent is not None
+                and indent > last_contrib_indent
+            ):
+                # Consejo partido en varias líneas por el ancho de la terminal
+                contributors[-1]["tip"] = f"{contributors[-1]['tip']} {s}"
+            elif s:
+                last_contrib_indent = None
+                contributors_note = (
+                    f"{contributors_note} {s}".strip() if contributors_note else s
                 )
             continue
 
@@ -806,12 +1130,182 @@ def parse_claude_usage(screen_text: str) -> dict[str, Any]:
         "limits": limits,
         "session": session_info,
         "contributors": contributors,
+        "contributors_window": contributors_window,
+        "contributors_note": contributors_note,
+        "usage_tables": usage_tables,
         "raw_panel": raw_panel,
+        "stats": None,
+    }
+
+
+_HEATMAP_LEVELS = {"·": 0, "░": 1, "▒": 2, "▓": 3, "█": 4}
+_HEATMAP_ROW_RE = re.compile(
+    r"^\s*(?:(Sun|Mon|Tue|Wed|Thu|Fri|Sat)\s+)?([·░▒▓█]{7,})\s*$"
+)
+_HEATMAP_MONTH_RE = re.compile(
+    r"\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b"
+)
+
+
+def parse_claude_stats(screen_text: str) -> dict[str, Any] | None:
+    """Extrae mapa de calor, rachas, sesiones y tokens de la pestaña Stats de Claude Code."""
+    if not screen_text or not screen_text.strip():
+        return None
+    screen_text = claude_bottom_panel(screen_text) or screen_text
+    lines = [line.rstrip() for line in screen_text.splitlines()]
+
+    start_idx = 0
+    end_idx = len(lines)
+    header_idx = [
+        i for i, l in enumerate(lines) if "Settings" in l and "Stats" in l
+    ]
+    if header_idx:
+        start_idx = header_idx[-1]
+    else:
+        for idx, line in enumerate(lines):
+            if any(
+                marker in line
+                for marker in ("Overview", "Favorite model:", "Less ░")
+            ):
+                start_idx = max(0, idx - 1)
+                break
+
+    for idx in range(start_idx + 1, len(lines)):
+        low = lines[idx].strip().lower()
+        if low.startswith("←/→") or "esc to close" in low:
+            end_idx = idx + 1
+            break
+
+    section_lines = lines[start_idx:end_idx]
+    panel_lines = [l for l in section_lines if l.strip()]
+    raw_stats = sanitize_raw_panel("\n".join(panel_lines))
+
+    # Mapa de calor
+    hm_rows_raw: list[tuple[int, str, list[int]]] = []
+    hm_start_col: int | None = None
+    for idx, raw_line in enumerate(section_lines):
+        m_hm = _HEATMAP_ROW_RE.match(raw_line)
+        if m_hm:
+            day_label = m_hm.group(1) or ""
+            cells_str = m_hm.group(2)
+            if hm_start_col is None:
+                hm_start_col = m_hm.start(2)
+            cells = [_HEATMAP_LEVELS[ch] for ch in cells_str]
+            hm_rows_raw.append((idx, day_label, cells))
+
+    heatmap: dict[str, Any] | None = None
+    if hm_rows_raw and hm_start_col is not None:
+        first_hm_idx = hm_rows_raw[0][0]
+        months: list[dict[str, Any]] = []
+        for back in (1, 2):
+            cand_idx = first_hm_idx - back
+            if cand_idx >= 0:
+                cand_line = section_lines[cand_idx]
+                found_months = list(_HEATMAP_MONTH_RE.finditer(cand_line))
+                if found_months:
+                    for mm in found_months:
+                        months.append(
+                            {
+                                "label": mm.group(1),
+                                "col": max(0, mm.start() - hm_start_col),
+                            }
+                        )
+                    break
+
+        max_cols = max(len(cells) for _, _, cells in hm_rows_raw)
+        rows_norm: list[dict[str, Any]] = []
+        for _, day_label, cells in hm_rows_raw:
+            padded: list[int | None] = list(cells)
+            if len(padded) < max_cols:
+                padded.extend([None] * (max_cols - len(padded)))
+            rows_norm.append({"day": day_label, "cells": padded})
+
+        heatmap = {
+            "cols": max_cols,
+            "months": months,
+            "rows": rows_norm,
+        }
+
+    # Métricas y metadatos de Stats
+    period = ""
+    favorite_model: str | None = None
+    total_tokens: str | None = None
+    sessions: str | None = None
+    longest_session: str | None = None
+    active_days: str | None = None
+    longest_streak: str | None = None
+    most_active_day: str | None = None
+    current_streak: str | None = None
+    token_breakdown: dict[str, str] | None = None
+    fun_fact = ""
+
+    def _extract_kv(line: str, key: str) -> str | None:
+        m = re.search(rf"(?i)\b{re.escape(key)}:\s*(.+?)(?=\s{{2,}}|$)", line)
+        return m.group(1).strip() if m else None
+
+    tok_re = re.compile(
+        r"Input\s+([\d.,]+[kKmMbB]?)\s*·\s*Output\s+([\d.,]+[kKmMbB]?)"
+        r"(?:\s*·\s*Cache read\s+([\d.,]+[kKmMbB]?))?"
+        r"(?:\s*·\s*Cache write\s+([\d.,]+[kKmMbB]?))?",
+        re.IGNORECASE,
+    )
+
+    for raw_line in panel_lines:
+        s = raw_line.strip()
+        if not period and ("All time" in s or "Last 7 days" in s or "Last 30 days" in s):
+            period = "All time" if "All time" in s else s
+
+        if favorite_model is None:
+            favorite_model = _extract_kv(s, "Favorite model")
+        if total_tokens is None:
+            total_tokens = _extract_kv(s, "Total tokens")
+        if sessions is None:
+            sessions = _extract_kv(s, "Sessions")
+        if longest_session is None:
+            longest_session = _extract_kv(s, "Longest session")
+        if active_days is None:
+            active_days = _extract_kv(s, "Active days")
+        if longest_streak is None:
+            longest_streak = _extract_kv(s, "Longest streak")
+        if most_active_day is None:
+            most_active_day = _extract_kv(s, "Most active day")
+        if current_streak is None:
+            current_streak = _extract_kv(s, "Current streak")
+
+        m_tok = tok_re.search(s)
+        if m_tok:
+            token_breakdown = {
+                "input": m_tok.group(1),
+                "output": m_tok.group(2),
+                "cache_read": m_tok.group(3) or "0",
+                "cache_write": m_tok.group(4) or "0",
+            }
+
+        if not fun_fact and s.startswith("Your "):
+            fun_fact = s
+
+    if not heatmap and not any((total_tokens, sessions, favorite_model)):
+        return None
+
+    return {
+        "period": period,
+        "heatmap": heatmap,
+        "favorite_model": favorite_model,
+        "total_tokens": total_tokens,
+        "sessions": sessions,
+        "longest_session": longest_session,
+        "active_days": active_days,
+        "longest_streak": longest_streak,
+        "most_active_day": most_active_day,
+        "current_streak": current_streak,
+        "token_breakdown": token_breakdown,
+        "fun_fact": fun_fact,
+        "raw_stats": raw_stats,
     }
 
 
 def collect_claude(session_id: str, workdir: str) -> dict[str, Any]:
-    """Captura y parsea el estado de /usage de Claude Code."""
+    """Captura y parsea el estado de /usage (y /stats) de Claude Code."""
     session_id = (session_id or "").strip()
     if not is_valid_session_id(session_id):
         return _invalid_id_result("claude", "claude", session_id)
@@ -824,22 +1318,40 @@ def collect_claude(session_id: str, workdir: str) -> dict[str, Any]:
             token in text for token in ("❯", 'Try "', "esc to", "Crunched")
         )
 
+    # Todas las comprobaciones miran SOLO el panel anclado al pie de la pantalla:
+    # la conversación reanudada puede contener textos como "% used",
+    # "Refreshing usage" o "Total tokens:" (p. ej. si en ella se habló del panel).
     def panel_open_check(text: str) -> bool:
-        return "Esc to close" in text or "Refreshing usage" in text
+        if claude_bottom_panel(text):
+            return True
+        tail = "\n".join(text.rstrip().splitlines()[-12:]).lower()
+        return "refreshing usage" in tail
 
     def done_check(text: str, elapsed: float) -> bool:
-        has_base = "% used" in text and "Esc to close" in text
-        if not has_base:
+        panel = claude_bottom_panel(text)
+        if "% used" not in panel.lower():
             return False
-        if "Refreshing usage" in text:
+        if "Refreshing usage" in panel:
             return False
-        if "Scanning local sessions" in text:
+        if "Scanning local sessions" in panel:
             return elapsed >= 12.0 and (
-                "Usage by model:" in text
-                or "Session" in text
-                or "Resets" in text
+                "Usage by model:" in panel
+                or "Session" in panel
+                or "Resets" in panel
             )
         return True
+
+    def stats_done_check(text: str, _elapsed: float) -> bool:
+        panel = claude_bottom_panel(text)
+        return any(
+            marker in panel
+            for marker in (
+                "Total tokens:",
+                "Favorite model:",
+                "Active days:",
+                "Less ░",
+            )
+        )
 
     cap = capture_cli_usage(
         cmd=cmd,
@@ -850,9 +1362,14 @@ def collect_claude(session_id: str, workdir: str) -> dict[str, Any]:
         max_ready_wait=9.0,
         max_usage_wait=20.0,
         settle_seconds=1.3,
+        extra_capture_key=b"\x1b[C",
+        extra_done_check=stats_done_check,
+        max_extra_wait=5.0,
+        extra_settle_seconds=0.8,
     )
 
     parsed = parse_claude_usage(cap["screen"])
+    parsed["stats"] = parse_claude_stats(cap.get("extra_screen", ""))
     if cap["ok"] and not parsed["limits"]:
         cap["ok"] = False
         cap["error"] = (
@@ -868,3 +1385,39 @@ def collect_claude(session_id: str, workdir: str) -> dict[str, Any]:
         "error": cap["error"],
         "parsed": parsed,
     }
+
+
+def _has_claude_stats(stats: Any) -> bool:
+    return isinstance(stats, dict) and any(
+        stats.get(k) for k in ("total_tokens", "current_streak", "heatmap")
+    )
+
+
+def preserve_last_claude_stats(
+    new_snapshot: dict[str, Any], prev_snapshot: dict[str, Any] | None
+) -> dict[str, Any]:
+    """Conserva el último bloque `stats` válido de Claude si la nueva captura viene vacía."""
+    if not isinstance(new_snapshot, dict) or new_snapshot.get("provider") != "claude":
+        return new_snapshot
+    new_parsed = new_snapshot.get("parsed")
+    if isinstance(new_parsed, dict) and _has_claude_stats(new_parsed.get("stats")):
+        return new_snapshot
+    if not isinstance(prev_snapshot, dict):
+        return new_snapshot
+    prev_parsed = prev_snapshot.get("parsed")
+    prev_stats = prev_parsed.get("stats") if isinstance(prev_parsed, dict) else None
+    if not _has_claude_stats(prev_stats):
+        return new_snapshot
+
+    carried = {
+        **prev_stats,
+        "cached": True,
+        "cached_at": prev_stats.get("cached_at") or prev_snapshot.get("captured_at"),
+    }
+    merged_parsed = (
+        dict(new_parsed)
+        if isinstance(new_parsed, dict)
+        else {"limits": [], "session": {}, "contributors": [], "raw_panel": ""}
+    )
+    merged_parsed["stats"] = carried
+    return {**new_snapshot, "parsed": merged_parsed}
