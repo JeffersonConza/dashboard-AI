@@ -4,6 +4,10 @@ Panel web local en FastAPI para consultar y visualizar el porcentaje de cuota di
 
 ![Vista del Panel](Vista.png)
 
+Con el tema de temporada (Navidad y Janucá):
+
+![Panel con el tema de Navidad y Janucá](Vista-temporada.png)
+
 ## Instalación rápida (Quickstart)
 
 ```bash
