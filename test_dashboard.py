@@ -2639,3 +2639,87 @@ def test_lumina_behavior_and_regressions() -> None:
         check=False,
     )
     assert res.returncode == 0, res.stderr or res.stdout
+
+
+def test_festive_theme_is_optional_and_keeps_quota_colors() -> None:
+    client = TestClient(app)
+    html = client.get("/").text
+    css = client.get("/static/festive.css").text
+    # La temporada se decide antes de cargar el CSS (sin destello)
+    assert 0 <= html.find("/static/seasons.js") < html.find('href="/static/styles.css')
+    assert 'id="pref-festive"' in html
+    assert client.get("/static/seasons.js").status_code == 200
+    festive_js = client.get("/static/festive.js").text
+    for season in ("ano-nuevo", "san-valentin", "carnaval", "halloween", "difuntos", "navidad"):
+        assert f'[data-festive="{season}"]' in css
+        assert season in festive_js
+    # La decoración no puede alterar los colores que informan del estado
+    assert not re.search(r"--(ok|warn|danger|bar-\w+|tok-[\w-]+|agy-dot|claude-dot)\s*:", css)
+    assert "prefers-reduced-motion: reduce" in css
+
+
+def test_festive_season_by_date() -> None:
+    import shutil
+    import subprocess
+    from pathlib import Path
+
+    import pytest
+
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node no disponible")
+    seasons_js = Path(__file__).resolve().parent / "static" / "seasons.js"
+    nights = {
+        "2026-12-04T12:00": 0,
+        "2026-12-04T20:00": 1,
+        "2026-12-08T20:00": 5,
+        "2026-12-12T12:00": 8,
+        "2026-12-12T20:00": 0,
+        "2027-12-24T20:00": 1,
+    }
+    expected = {
+        "2026-12-21": "navidad",
+        "2026-12-29": "navidad",
+        "2026-12-30": "ano-nuevo",
+        "2027-01-02": "ano-nuevo",
+        "2027-01-03": None,
+        "2027-02-07": None,
+        "2027-02-08": "carnaval",
+        "2027-02-09": "carnaval",
+        "2027-02-10": "san-valentin",
+        "2027-02-14": "san-valentin",
+        "2027-02-15": None,
+        "2028-02-28": "carnaval",
+        "2028-02-29": "carnaval",
+        "2029-02-12": "carnaval",  # dentro de San Valentín: gana la más corta
+        "2027-10-23": None,
+        "2027-10-24": "halloween",
+        "2027-10-31": "halloween",
+        "2027-11-01": "difuntos",
+        "2027-11-02": "difuntos",
+        "2027-11-03": None,
+        "2027-11-30": None,
+        "2027-12-01": "navidad",
+        "2027-12-31": "ano-nuevo",  # también es Janucá
+        "2013-11-28": "navidad",  # Janucá en noviembre
+    }
+    script = f"""
+require({json.dumps(str(seasons_js))});
+const s = dashboardSeasons;
+console.log(JSON.stringify({{
+  nights: {json.dumps(list(nights))}.map((d) => s.hanukkahNight(new Date(d))),
+  seasons: {json.dumps(list(expected))}.map((d) => s.seasonForDate(new Date(d + "T12:00"))),
+  prefs: ["off", "halloween", "on", null].map((p) => s.resolveSeason(p, new Date("2026-12-21T12:00"))),
+}}));
+"""
+    out = subprocess.run(
+        [node, "-e", script],
+        capture_output=True,
+        text=True,
+        check=True,
+        env=dict(os.environ, TZ="America/Guayaquil"),
+    )
+    data = json.loads(out.stdout)
+    assert data["nights"] == list(nights.values())
+    assert dict(zip(expected, data["seasons"])) == expected
+    assert data["prefs"] == [None, "halloween", "navidad", "navidad"]

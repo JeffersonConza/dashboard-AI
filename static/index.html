@@ -23,7 +23,9 @@
         saved === "light" || saved === "dark" ? saved : prefersDark ? "dark" : "light";
     })();
   </script>
+  <script src="/static/seasons.js?v=1"></script>
   <link rel="stylesheet" href="/static/styles.css?v=17" />
+  <link rel="stylesheet" href="/static/festive.css?v=2" />
 </head>
 <body>
   <div class="app-shell">
@@ -358,6 +360,10 @@
         </label>
         <fieldset class="modal-prefs">
           <legend>Este navegador <span class="modal-prefs-hint">(se aplica al instante)</span></legend>
+          <label class="festive-pref">
+            <span>Tema de temporada</span>
+            <select id="pref-festive"></select>
+          </label>
           <label class="check-row">
             <input type="checkbox" id="pref-lumina" />
             <span>Mostrar a Lumina en la cabecera</span>
@@ -387,5 +393,6 @@
   <script src="/static/lumina.js?v=17"></script>
   <script src="/static/app.js?v=17"></script>
   <script src="/static/trends.js?v=16"></script>
+  <script src="/static/festive.js?v=2"></script>
 </body>
 </html>

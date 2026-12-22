@@ -26,6 +26,7 @@ Abre tu navegador en `http://localhost:8080`.
 ## Características principales
 
 - **Interfaz minimalista con modo claro / oscuro**: alterna entre tema claro y oscuro desde el botón superior (guarda tu preferencia en `localStorage` o sigue la preferencia del sistema `prefers-color-scheme`).
+- **Temas de temporada**: decoración sobre el modo claro u oscuro que cambia sola según la fecha: Año Nuevo (30 dic – 2 ene), San Valentín (10 – 14 feb), Carnaval (lunes y martes, según Pascua), Halloween (24 – 31 oct), Día de los Difuntos (1 – 2 nov) y Navidad y Janucá (1 – 29 dic, más las noches de Janucá que caigan fuera). Si coinciden dos, gana la más corta; fuera de esas fechas el panel se ve normal. En **Configurar → Este navegador** se puede fijar una temporada o elegir «Sin tema». Los colores de estado de las cuotas no cambian y se respeta `prefers-reduced-motion`.
 - **Actualización al abrir**: al abrir el panel (doble clic en el lanzador o recarga) se consultan ambos CLIs automáticamente, salvo que las dos capturas tengan menos de 1 minuto.
 - **Cuenta regresiva**: bajo el título se muestra una pequeña barra animada con el tiempo restante para la próxima actualización automática (se reinicia tras cada actualización general).
 - **Botones independientes**: el **Actualizar** de cada tarjeta y el botón ↻ de la barra superior solo consultan su asistente; el botón general consulta ambos.
@@ -98,7 +99,7 @@ Guarda el PID en `.cache/server-<puerto>.pid` y el registro en `.cache/server.lo
 ## Configuración (`config.json`)
 
 Puedes editar los IDs de conversación/sesión desde el botón **Configurar** en el panel web o directamente en `config.json`.
-Las opciones de **Este navegador** (Lumina visible, atajos de teclado de Lumina y notificaciones críticas) se guardan en `localStorage`, no en `config.json`.
+Las opciones de **Este navegador** (tema de temporada, Lumina visible, atajos de teclado de Lumina y notificaciones críticas) se guardan en `localStorage`, no en `config.json`.
 
 - `antigravity_conversation_id`: ID para retomar con `agy --conversation=<id>`.
 - `claude_session_id`: ID para retomar con `claude --resume <id>`.
@@ -139,6 +140,8 @@ bash -n scripts/panel-ctl.sh
 python3 -m pytest test_dashboard.py -v
 node --check static/app.js
 node --check static/trends.js
+node --check static/seasons.js
+node --check static/festive.js
 ```
 
 ## Licencia

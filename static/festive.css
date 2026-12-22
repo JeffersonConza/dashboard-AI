@@ -1,0 +1,375 @@
+/* Temas de temporada, como capa sobre claro/oscuro. seasons.js pone
+   <html data-festive="<temporada>">; sin ese atributo nada de esto se aplica.
+   No redefine --ok/--warn/--danger, las barras ni las series: esos colores
+   informan del estado de las cuotas y no deben confundirse con la decoración. */
+
+/* Base común: neutros teñidos con --fest-tint, el color de la temporada */
+[data-festive][data-theme="light"] {
+  --bg: color-mix(in srgb, var(--fest-tint) 5%, #ffffff);
+  --surface-subtle: color-mix(in srgb, var(--fest-tint) 3%, #fafafc);
+  --border: color-mix(in srgb, var(--fest-tint) 18%, #e4e4e7);
+  --border-strong: color-mix(in srgb, var(--fest-tint) 30%, #d4d4d8);
+  --text-muted: #4b4b55;
+  --text-faint: #5c5c66;
+  --btn-secondary-hover: color-mix(in srgb, var(--fest-tint) 10%, #f4f4f5);
+  --terminal-bg: var(--surface-subtle);
+  --fest-snow: #ffffff;
+  --fest-snow-back: color-mix(in srgb, var(--fest-tint) 22%, #ffffff);
+  --fest-wire: #6b7280;
+  --fest-metal: #b7791f;
+  --fest-bat: #4c2a7a;
+}
+
+[data-festive][data-theme="dark"] {
+  --bg: color-mix(in srgb, var(--fest-tint) 9%, #08080b);
+  --surface: color-mix(in srgb, var(--fest-tint) 10%, #111114);
+  --surface-subtle: color-mix(in srgb, var(--fest-tint) 13%, #19191d);
+  --border: color-mix(in srgb, var(--fest-tint) 22%, #27272b);
+  --border-strong: color-mix(in srgb, var(--fest-tint) 30%, #3f3f46);
+  --text-muted: #b4b4be;
+  --text-faint: #9d9da8;
+  --btn-secondary-hover: color-mix(in srgb, var(--fest-tint) 18%, #222226);
+  --terminal-bg: color-mix(in srgb, var(--fest-tint) 6%, #0c0c0e);
+  --fest-snow: color-mix(in srgb, var(--fest-tint) 28%, #1d1d24);
+  --fest-snow-back: color-mix(in srgb, var(--fest-tint) 16%, #15151a);
+  --fest-wire: #6b7280;
+  --fest-metal: #e0a93a;
+  --fest-bat: #9d7bd8;
+}
+
+[data-festive="ano-nuevo"] {
+  --fest-tint: #c99a2e;
+  --fest-strip-a: linear-gradient(90deg, #b7791f, #fde68a, #b7791f);
+  --fest-strip-b: repeating-linear-gradient(115deg, #1f2937 0px 12px, #f5b82e 12px 24px, #c9ced8 24px 36px);
+}
+
+[data-festive="ano-nuevo"][data-theme="light"] {
+  --btn-primary-bg: #7a5200;
+  --btn-primary-text: #ffffff;
+  --btn-primary-hover: #5f4000;
+}
+
+[data-festive="ano-nuevo"][data-theme="dark"] {
+  --btn-primary-bg: #f5b82e;
+  --btn-primary-text: #1c1403;
+  --btn-primary-hover: #ffcb52;
+}
+
+[data-festive="san-valentin"] {
+  --fest-tint: #e11d5b;
+  --fest-strip-a: repeating-linear-gradient(115deg, #e11d5b 0px 12px, #ffffff 12px 24px);
+  --fest-strip-b: linear-gradient(90deg, #f9a8c4, #e11d5b, #f9a8c4);
+}
+
+[data-festive="san-valentin"][data-theme="light"] {
+  --btn-primary-bg: #be185d;
+  --btn-primary-text: #ffffff;
+  --btn-primary-hover: #9d174d;
+}
+
+[data-festive="san-valentin"][data-theme="dark"] {
+  --btn-primary-bg: #f9a8d4;
+  --btn-primary-text: #3b0a20;
+  --btn-primary-hover: #fbcfe8;
+}
+
+[data-festive="carnaval"] {
+  --fest-tint: #0ea5b7;
+  --fest-strip-a: repeating-linear-gradient(115deg, #ec4899 0px 12px, #f59e0b 12px 24px, #06b6d4 24px 36px, #8b5cf6 36px 48px, #22c55e 48px 60px);
+  --fest-strip-b: repeating-linear-gradient(115deg, #8b5cf6 0px 12px, #06b6d4 12px 24px, #f59e0b 24px 36px, #ec4899 36px 48px);
+}
+
+[data-festive="carnaval"][data-theme="light"] {
+  --btn-primary-bg: #0f766e;
+  --btn-primary-text: #ffffff;
+  --btn-primary-hover: #115e59;
+}
+
+[data-festive="carnaval"][data-theme="dark"] {
+  --btn-primary-bg: #5eead4;
+  --btn-primary-text: #042f2e;
+  --btn-primary-hover: #99f6e4;
+}
+
+[data-festive="halloween"] {
+  --fest-tint: #8b3fd1;
+  --fest-strip-a: repeating-linear-gradient(115deg, #f97316 0px 12px, #3b1d63 12px 24px);
+  --fest-strip-b: linear-gradient(90deg, #5b21b6, #f97316, #5b21b6);
+}
+
+[data-festive="halloween"][data-theme="light"] {
+  --btn-primary-bg: #c2410c;
+  --btn-primary-text: #ffffff;
+  --btn-primary-hover: #9a3412;
+}
+
+[data-festive="halloween"][data-theme="dark"] {
+  --btn-primary-bg: #fb923c;
+  --btn-primary-text: #2a0f02;
+  --btn-primary-hover: #fdba74;
+}
+
+[data-festive="difuntos"] {
+  --fest-tint: #8b4fa8;
+  --fest-strip-a: linear-gradient(90deg, #6b1f5c, #d8b4fe, #6b1f5c);
+  --fest-strip-b: repeating-linear-gradient(115deg, #7e22ce 0px 12px, #ffffff 12px 24px);
+}
+
+[data-festive="difuntos"][data-theme="light"] {
+  --btn-primary-bg: #6b21a8;
+  --btn-primary-text: #ffffff;
+  --btn-primary-hover: #581c87;
+}
+
+[data-festive="difuntos"][data-theme="dark"] {
+  --btn-primary-bg: #d8b4fe;
+  --btn-primary-text: #2e0a4a;
+  --btn-primary-hover: #e9d5ff;
+}
+
+[data-festive="navidad"] {
+  --fest-tint: #2563eb;
+  --fest-strip-a: linear-gradient(90deg, #2563eb 0 35%, #ffffff 35% 42%, #f5b82e 42% 58%, #ffffff 58% 65%, #2563eb 65%);
+  --fest-strip-b: repeating-linear-gradient(115deg, #c81e3a 0 12px, #ffffff 12px 20px, #15803d 20px 32px, #ffffff 32px 40px);
+}
+
+[data-festive="navidad"][data-theme="light"] {
+  --bg: #eef4fb;
+  --surface-subtle: #f1f5fa;
+  --border: #d5e0ec;
+  --border-strong: #b4c5d8;
+  --text: #14233a;
+  --text-muted: #46566c;
+  --text-faint: #566579;
+  --btn-primary-bg: #166534;
+  --btn-primary-text: #ffffff;
+  --btn-primary-hover: #14532d;
+  --btn-secondary-hover: #e6eef7;
+  --terminal-bg: #f1f5fa;
+  --ai-core-nucleus: #e09f12;
+  --ai-core-glow: rgba(224, 159, 18, 0.5);
+  --fest-flake: #9dbbdc;
+  --fest-snow: #ffffff;
+  --fest-snow-back: #dbe8f5;
+  --fest-wire: #3f6b52;
+  --fest-metal: #b7791f;
+}
+
+[data-festive="navidad"][data-theme="dark"] {
+  --bg: #07111f;
+  --surface: #0d1a2c;
+  --surface-subtle: #13243a;
+  --border: #22364f;
+  --border-strong: #38506f;
+  --text: #f4f8fd;
+  --text-muted: #a9b9ce;
+  --text-faint: #8d9fb8;
+  --btn-primary-bg: #f5b82e;
+  --btn-primary-text: #1c1403;
+  --btn-primary-hover: #ffcb52;
+  --btn-secondary-hover: #1a2e48;
+  --terminal-bg: #081423;
+  --terminal-text: #d3deec;
+  --heat-0: #17283e;
+  --ai-core-nucleus: #fbbf24;
+  --ai-core-glow: rgba(251, 191, 36, 0.6);
+  --fest-flake: #dbeafe;
+  --fest-snow: #1b3049;
+  --fest-snow-back: #12243a;
+  --fest-wire: #3d6650;
+  --fest-metal: #e0a93a;
+}
+
+.fest {
+  pointer-events: none;
+}
+
+.fest svg {
+  display: block;
+}
+
+/* ---- Guirnalda de luces ---- */
+.fest-garland {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 38px;
+  display: flex;
+  overflow: hidden;
+}
+
+.fest-garland svg {
+  flex: none;
+  width: 200px;
+  height: 38px;
+}
+
+[data-festive] .app-shell {
+  padding-top: 3rem;
+}
+
+.fest-wire {
+  fill: none;
+  stroke: var(--fest-wire);
+  stroke-width: 1.6;
+}
+
+.fest-bulb {
+  animation: fest-twinkle 3.2s ease-in-out infinite alternate;
+}
+
+.fest-bulb:nth-of-type(even) {
+  animation-delay: -1.6s;
+}
+
+.fest-bulb:nth-of-type(3n) {
+  animation-delay: -2.5s;
+}
+
+@keyframes fest-twinkle {
+  from { opacity: 0.45; }
+  to { opacity: 1; }
+}
+
+/* ---- Partículas: detrás del contenido, nunca sobre los datos ---- */
+.fest-particles {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+}
+
+.fest-flake {
+  position: absolute;
+  top: -16px;
+  animation: fest-fall linear infinite;
+}
+
+.fest-rises .fest-flake {
+  animation-direction: reverse;
+}
+
+@keyframes fest-fall {
+  from { transform: rotate(var(--spin)); }
+  to { transform: translate3d(var(--drift), calc(100vh + 32px), 0) rotate(calc(var(--spin) * -1)); }
+}
+
+/* ---- Franja superior de cada tarjeta ---- */
+[data-festive] #panel-antigravity {
+  background: var(--fest-strip-a) top / 100% 5px no-repeat, var(--surface);
+}
+
+[data-festive] #panel-claude {
+  background: var(--fest-strip-b) top / 100% 5px no-repeat, var(--surface);
+}
+
+.fest-title-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* ---- Lumina: gorro, salvo que lleve otro accesorio elegido por el usuario ---- */
+.fest-hat {
+  position: absolute;
+  top: -13px;
+  left: 50%;
+  z-index: 5;
+  width: 32px;
+  margin-left: -16px;
+  transform: rotate(-6deg);
+}
+
+.lumina-creature[data-accessory] .fest-hat {
+  display: none;
+}
+
+[data-festive] .lumina-creature:not([data-accessory]) .lumina-antenna {
+  visibility: hidden;
+}
+
+/* ---- Escena del pie ---- */
+.fest-scene {
+  position: relative;
+  margin-top: 2rem;
+  text-align: center;
+}
+
+.fest-greeting {
+  margin: 0 0 0.75rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.fest-greeting small {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.fest-row {
+  position: relative;
+  display: flex;
+  justify-content: space-around;
+  align-items: flex-end;
+  padding: 0 4% 16px;
+}
+
+.fest-row > svg {
+  position: relative;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 31%;
+  height: auto;
+}
+
+.fest-ground {
+  position: absolute;
+  inset: auto 0 0;
+  height: 46px;
+  border-radius: 50% 50% 12px 12px / 80% 80% 12px 12px;
+  background: linear-gradient(var(--fest-snow), var(--fest-snow-back));
+}
+
+.fest-flame {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: fest-flicker 1.7s ease-in-out infinite alternate;
+}
+
+.fest-flame:nth-of-type(even) {
+  animation-delay: -0.9s;
+}
+
+@keyframes fest-flicker {
+  from { transform: scale(0.9, 0.88); }
+  to { transform: scale(1, 1.08); }
+}
+
+/* ---- Selector en Configurar ---- */
+.festive-pref select {
+  padding: 0.45rem 0.6rem;
+  font: inherit;
+  font-size: 0.84rem;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fest-particles {
+    display: none;
+  }
+
+  .fest-bulb,
+  .fest-flame {
+    animation: none;
+  }
+}
+
+@media print {
+  .fest {
+    display: none;
+  }
+}
