@@ -16,6 +16,7 @@
     pollTimer: null,
     requestError: { antigravity: null, claude: null },
     trendPoints: [],
+    configProblem: null,
   };
 
   const el = (id) => document.getElementById(id);
@@ -218,6 +219,12 @@
     return "other";
   }
 
+  // "Current week (Fable)" -> "Fable"; null si no nombra un modelo
+  function weekModel(label) {
+    const m = /\(([^)]+)\)/.exec(label || "");
+    return m ? m[1].trim().replace(/\s+only$/i, "") : null;
+  }
+
   function standardizeLimitLabel(lim) {
     const raw = typeof lim === "string" ? lim : lim?.label || "";
     const disp = typeof lim === "string" ? "" : lim?.display_label || "";
@@ -230,7 +237,8 @@
       case "weekly":
         return "Límite semanal";
       case "weekly_model": {
-        const model = ["Sonnet", "Opus", "Haiku"].find((m) => both.includes(m.toLowerCase()));
+        const known = ["Sonnet", "Opus", "Haiku"].find((m) => both.includes(m.toLowerCase()));
+        const model = known || weekModel(raw) || weekModel(disp);
         return model ? `Límite semanal (${model})` : disp || raw;
       }
       default:
@@ -617,6 +625,66 @@
     const suffix = (m[2] || "").toLowerCase();
     const mult = suffix === "b" ? 1e9 : suffix === "m" ? 1e6 : suffix === "k" ? 1e3 : 1;
     return num * mult;
+  }
+
+  // Clave de la serie en /api/history (misma regla que history_series en collectors.py)
+  function historyKey(providerKey, groupName, lim) {
+    const slug = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "x";
+    let kind = limitKind(lim);
+    if (kind === "weekly_model") kind = `weekly_${slug(weekModel(lim.label)).replace(/-/g, "_")}`;
+    return `${providerKey}:${slug(providerKey === "claude" ? "CLAUDE CODE" : groupName)}:${kind}`;
+  }
+
+  // Tramo del historial con el que se estima el ritmo. El semanal mira un día
+  // entero para que cuenten también las horas sin uso; `minMs` evita extrapolar
+  // desde dos capturas casi seguidas y `maxAgeMs`, desde datos viejos.
+  const FORECAST_WINDOWS = {
+    five_hour: { lookbackMs: 90 * 60000, minMs: 20 * 60000, maxAgeMs: 45 * 60000 },
+    weekly: { lookbackMs: 24 * 3600000, minMs: 6 * 3600000, maxAgeMs: 3 * 3600000 },
+  };
+  const FORECAST_MIN_DROP = 2; // puntos: menos que esto es ruido de redondeo
+
+  // Hora (ms) a la que se agotaría el límite si sigue el ritmo reciente, o null
+  // si no hay datos suficientes o se reinicia antes.
+  function computeExhaustion(points, key, lim, resetInfo, nowMs = Date.now()) {
+    const kind = limitKind(lim);
+    const cfg = FORECAST_WINDOWS[kind === "weekly_model" ? "weekly" : kind];
+    if (!cfg || resetInfo?.kind !== "countdown" || !resetInfo.targetDate) return null;
+    let pts = [];
+    for (const rec of points || []) {
+      const t = Date.parse(rec?.t);
+      if (!Number.isFinite(t) || t > nowMs || t < nowMs - cfg.lookbackMs) continue;
+      const s = (rec.series || []).find((x) => x?.key === key);
+      if (typeof s?.remaining_pct === "number") pts.push({ t, v: s.remaining_pct });
+    }
+    pts.sort((a, b) => a.t - b.t);
+    // Una subida es un reinicio: solo vale lo que viene después
+    for (let i = pts.length - 1; i > 0; i--) {
+      if (pts[i].v > pts[i - 1].v + 1) {
+        pts = pts.slice(i);
+        break;
+      }
+    }
+    if (pts.length < 2) return null;
+    const first = pts[0];
+    const last = pts[pts.length - 1];
+    const drop = first.v - last.v;
+    if (nowMs - last.t > cfg.maxAgeMs || last.t - first.t < cfg.minMs || drop < FORECAST_MIN_DROP) {
+      return null;
+    }
+    const eta = last.t + (last.v / drop) * (last.t - first.t);
+    return eta > nowMs && eta < resetInfo.targetDate.getTime() ? eta : null;
+  }
+
+  function forecastText(providerKey, groupName, lim, resetInfo) {
+    const eta = computeExhaustion(
+      state.trendPoints, historyKey(providerKey, groupName, lim), lim, resetInfo
+    );
+    if (eta === null) return "";
+    // Redondeo a 10 min: más precisión sería falsa
+    const at = new Date(Math.round(eta / 600000) * 600000);
+    const sameDay = at.toDateString() === new Date().toDateString();
+    return `A este ritmo se agota hacia las ${formatTime12h(at)}${sameDay ? "" : ` del ${formatDate(at.toISOString()).split(",")[0]}`}`;
   }
 
   function computePaceInfo(lim, resetInfo) {
@@ -1279,7 +1347,7 @@
     );
   }
 
-  function renderProgressBar({ title, remainingPct, usedPct, resetText, paceInfo = null, elapsedLabel = "" }) {
+  function renderProgressBar({ title, remainingPct, usedPct, resetText, paceInfo = null, elapsedLabel = "", forecast = "" }) {
     const tone = toneClass(remainingPct);
     const num = Number(remainingPct);
     const known = remainingPct !== null && remainingPct !== undefined && Number.isFinite(num);
@@ -1325,6 +1393,11 @@
                     : ""
                 }
               </div>`
+            : ""
+        }
+        ${
+          forecast
+            ? `<div class="limit-forecast" title="Estimación según el consumo reciente del historial">${escapeHtml(forecast)}</div>`
             : ""
         }
       </div>
@@ -1437,6 +1510,7 @@
               usedPct: lim.used_pct,
               resetText: resetInfo.text,
               paceInfo,
+              forecast: forecastText("antigravity", grp.name, lim, resetInfo),
             });
           })
           .join("");
@@ -1566,6 +1640,7 @@
             resetText: resetInfo.text,
             paceInfo,
             elapsedLabel,
+            forecast: forecastText("claude", "", lim, resetInfo),
           });
         })
         .join("");
@@ -2355,6 +2430,7 @@
   }
 
   function renderAll() {
+    showErrorBox(el("config-warning"), state.configProblem, null);
     updateGlobalControls();
     renderAutoCountdown();
     renderQuotaFocus();
@@ -2486,6 +2562,7 @@
     const data = await res.json();
     const prevAuto = state.config?.auto_refresh_seconds;
     state.config = data.config;
+    state.configProblem = data.config_problem || null;
     state.snapshots = data.snapshots || { antigravity: null, claude: null };
     state.refreshing = data.refreshing || { antigravity: false, claude: false };
     if (prevAuto !== state.config?.auto_refresh_seconds && state.allPending === 0) {
@@ -2585,6 +2662,7 @@
         throw new Error(errorMessage(errData, res.status));
       }
       state.config = await res.json();
+      state.configProblem = null; // al guardar se reescribe entero
     } catch (err) {
       errBox.textContent = err.message;
       errBox.classList.remove("hidden");
@@ -2795,7 +2873,8 @@
         : null;
     document.addEventListener("dashboard:trends-updated", (e) => {
       state.trendPoints = Array.isArray(e.detail?.points) ? e.detail.points : [];
-      syncLumina();
+      if (state.snapshots.antigravity || state.snapshots.claude) renderAll();
+      else syncLumina();
     });
     applyTheme(getCurrentTheme(), false);
 
@@ -2963,6 +3042,8 @@
       parseResetInfo,
       parseTokenCount,
       computePaceInfo,
+      computeExhaustion,
+      historyKey,
       sanitizeRawPanel,
       getLimitWindowMs,
       limitKind,

@@ -41,6 +41,8 @@ Abre tu navegador en `http://localhost:8080`.
 - **Desplegables colapsados por defecto**: salida limpia de `/usage` de cada CLI y, en Claude Code, desglose por modelo y consejos de uso.
 - **Resumen superior (KPI)**: cuota de 5 horas más baja (cuál es y cuándo se reinicia), ritmo semanal (si vas holgado o ajustado respecto al tiempo transcurrido), tokens totales y racha de Claude Code. Cada tarjeta avisa si su dato viene de una captura fallida o es más antiguo de lo esperado.
 - **Tendencia de cuotas**: gráfico del % disponible de cada límite (5 horas y semanal) en las últimas 24 h o 7 días, con tooltip al pasar el cursor y tabla de datos. Se alimenta del historial local `.cache/history.jsonl` (una línea por captura correcta, solo números; se recorta a 30 días).
+- **Predicción de agotamiento**: si al ritmo reciente un límite se acaba antes de reiniciarse, su barra lo indica («A este ritmo se agota hacia las 4:30 pm»). Usa los últimos 90 min para los límites de 5 horas y las últimas 24 h para los semanales; sin datos suficientes no muestra nada.
+- **Exportar historial**: en **Tendencia de cuotas → Ver tabla de datos** se descargan los últimos 30 días en CSV.
 - **Actividad de Claude Code**: mapa de calor, rachas, sesiones y tokens acumulados de la pestaña Stats de `/usage`, además del desglose por modelo, consejos y tablas «% del uso» (p. ej. Skills).
 - **Comandos de reanudación** (`agy --conversation=…`, `claude --resume …`) que se copian con un clic.
 - **Lumina**: mascota que refleja el estado y el ritmo de las cuotas (holgada, baja, crítica, ritmo alto o error de captura), avisa por iniciativa propia ante cambios importantes y da consejos por grupo de modelos con acciones rápidas (tecla `C`; lista de atajos con `?`). Se puede ocultar o desactivar sus atajos desde **Configurar → Este navegador**; oculta, se pausa, no suena y sus atajos de teclado no hacen nada.
@@ -106,6 +108,8 @@ Las opciones de **Este navegador** (tema de temporada, Lumina visible, atajos de
 - `workdir`: Directorio de trabajo desde donde se ejecutan los CLIs (debe existir; se guarda como ruta absoluta).
 - `auto_refresh_seconds`: Intervalo automático en segundos (`0` = manual). Los valores de `1` a `29` se suben a `30`; el máximo es `86400` (la API rechaza valores mayores o negativos).
 
+Si `config.json` está dañado, el panel lo avisa y, al guardar, conserva el original como `config.json.bak-<fecha>`.
+
 Los IDs admiten hasta 128 caracteres: letras, números, `.`, `_`, `:` y `-`. No pueden empezar por `-`
 (así no se pueden colar opciones del CLI como `--dangerously-skip-permissions`).
 
@@ -115,6 +119,7 @@ Los IDs admiten hasta 128 caracteres: letras, números, `.`, `_`, `:` y `-`. No 
 - `GET /api/status`: Devuelve la configuración actual y el último snapshot guardado en `.cache/last_snapshot.json`.
 - `POST /api/refresh?provider=all|antigravity|claude`: Ejecuta `/usage` en PTY en vivo y actualiza el snapshot.
 - `GET /api/history?hours=24`: Historial del % disponible por límite (de 1 h a 30 días).
+- `GET /api/history.csv?hours=720`: el mismo historial en CSV.
 - `GET /api/config` y `POST /api/config`: Lee o actualiza `config.json`.
 
 Si se pide una actualización mientras otra del mismo CLI está en curso, se espera
@@ -134,6 +139,8 @@ de la pantalla e ignora lo que hay encima.
 - `HOST=0.0.0.0` lo expone a la red **sin autenticación**: úsalo solo en redes de confianza.
 
 ## Pruebas
+
+Se ejecutan también en GitHub Actions con cada push (`.github/workflows/tests.yml`). No tocan tu `config.json` ni `.cache`.
 
 ```bash
 bash -n scripts/panel-ctl.sh

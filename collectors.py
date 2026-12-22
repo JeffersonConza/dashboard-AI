@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import codecs
+import csv
 import fcntl
+import io
 import json
 import os
 import pty
@@ -77,6 +79,34 @@ def _now_iso() -> str:
     return datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
 
 
+def config_problem() -> str | None:
+    """Describe por qué no se puede leer config.json, o None si está bien o no existe."""
+    if not CONFIG_PATH.is_file():
+        return None
+    try:
+        if isinstance(json.loads(CONFIG_PATH.read_text(encoding="utf-8")), dict):
+            return None
+    except (OSError, ValueError):
+        pass
+    return (
+        "No se puede leer config.json: se usan valores por defecto. "
+        "Al guardar desde «Configurar» se conservará una copia del archivo dañado."
+    )
+
+
+def _backup_broken_config() -> None:
+    """Copia un config.json ilegible antes de sobrescribirlo (los IDs pueden rescatarse)."""
+    if config_problem() is None:
+        return
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+    try:
+        shutil.copy2(CONFIG_PATH, CONFIG_PATH.with_name(f"{CONFIG_PATH.name}.bak-{stamp}"))
+    except OSError as exc:
+        raise ValueError(
+            f"config.json está dañado y no se pudo copiar; no se ha guardado nada: {exc}"
+        ) from exc
+
+
 def load_config() -> dict[str, Any]:
     """Lee config.json (o config.example.json si existe) o devuelve la configuración por defecto."""
     cfg = dict(DEFAULT_CONFIG)
@@ -116,6 +146,7 @@ def save_config(new_cfg: dict[str, Any]) -> dict[str, Any]:
         except (TypeError, ValueError):
             pass
 
+    _backup_broken_config()
     _atomic_write_json(CONFIG_PATH, current)
     return current
 
@@ -191,6 +222,14 @@ def _slug(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", (text or "").lower()).strip("-") or "x"
 
 
+def _week_model(label: str) -> str | None:
+    """Modelo de un límite semanal: "Current week (Fable)" -> "Fable"; None si es el general."""
+    m = re.search(r"\(([^)]+)\)", label or "")
+    if not m or "week" not in label.lower() or "all models" in label.lower():
+        return None
+    return re.sub(r"\s+only$", "", m.group(1).strip(), flags=re.IGNORECASE) or None
+
+
 def _history_kind(label: str) -> str:
     lower = (label or "").lower()
     if "extra usage" in lower:
@@ -198,8 +237,8 @@ def _history_kind(label: str) -> str:
     if "five hour" in lower or "5-hour" in lower or "5 hour" in lower or "session" in lower:
         return "five_hour"
     if "week" in lower:
-        m = re.search(r"\b(sonnet|opus|haiku)\b", lower)
-        return f"weekly_{m.group(1)}" if m else "weekly"
+        model = _week_model(label)
+        return f"weekly_{_slug(model).replace('-', '_')}" if model else "weekly"
     return _slug(label)
 
 
@@ -316,6 +355,22 @@ def load_history(hours: float = 24.0) -> list[dict[str, Any]]:
             out.append((ts.timestamp(), rec))
     out.sort(key=lambda pair: pair[0])
     return [rec for _, rec in out]
+
+
+HISTORY_CSV_FIELDS = ("captura", "proveedor", "grupo", "limite", "disponible_pct")
+
+
+def history_csv(hours: float) -> str:
+    """Historial en CSV, una fila por límite y captura."""
+    out = io.StringIO()
+    writer = csv.writer(out)
+    writer.writerow(HISTORY_CSV_FIELDS)
+    for rec in load_history(hours):
+        for s in rec["series"]:
+            writer.writerow(
+                [rec.get("t"), rec.get("provider"), s.get("group"), s.get("kind"), s.get("remaining_pct")]
+            )
+    return out.getvalue()
 
 
 def seed_history_from_cache(cache: dict[str, Any]) -> None:
@@ -687,6 +742,20 @@ def _translate_agy_limit(label: str) -> str:
     return label
 
 
+def _clean_group_name(line: str) -> str:
+    """Título del grupo sin restos de la conversación pegados en la misma fila.
+
+    El CLI redibuja el panel sobre el historial y a veces deja texto detrás
+    ("GEMINI MODELStaron las..."). Ese texto no debe llegar al historial.
+    """
+    m = re.match(r"[A-Z0-9][A-Z0-9 ,&/+.\-]*?\bMODELS", line)
+    if m:
+        return m.group(0)
+    # Título sin "MODELS": solo las primeras palabras en mayúsculas
+    m = re.match(r"[A-Z0-9][A-Z0-9&/+.\-]*(?: [A-Z0-9&/+.\-]+)*(?=\s|$)", line)
+    return m.group(0) if m else "OTHER MODELS"
+
+
 def parse_antigravity_usage(
     screen_text: str, pre_screen: str = ""
 ) -> dict[str, Any]:
@@ -766,7 +835,7 @@ def parse_antigravity_usage(
                 models_list = [m.strip() for m in raw_models.split(",") if m.strip()]
                 i += 1
             current_group = {
-                "name": line,
+                "name": _clean_group_name(line),
                 "models": models_list,
                 "limits": [],
             }
@@ -898,10 +967,8 @@ def _translate_claude_limit(label: str) -> str:
         return "Límite de 5 horas"
     if "all models" in lower:
         return "Límite semanal"
-    if "sonnet" in lower:
-        return "Límite semanal (Sonnet)"
-    if "opus" in lower:
-        return "Límite semanal (Opus)"
+    if model := _week_model(label):
+        return f"Límite semanal ({model})"
     if "extra usage" in lower:
         return "Uso extra"
     return label

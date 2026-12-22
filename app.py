@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 
 import uvicorn
 from fastapi import FastAPI, HTTPException, Query, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -19,6 +19,8 @@ from collectors import (
     append_history,
     collect_antigravity,
     collect_claude,
+    config_problem,
+    history_csv,
     load_cache,
     load_config,
     load_history,
@@ -94,6 +96,7 @@ class ConfigUpdate(BaseModel):
 def _status_payload() -> dict[str, Any]:
     return {
         "config": load_config(),
+        "config_problem": config_problem(),
         "snapshots": {
             "antigravity": _CACHE.get("antigravity"),
             "claude": _CACHE.get("claude"),
@@ -145,6 +148,12 @@ async def index() -> FileResponse:
     return FileResponse(STATIC_DIR / "index.html")
 
 
+@app.get("/favicon.ico", include_in_schema=False)
+async def favicon() -> FileResponse:
+    """Icono inicial; app.js lo sustituye por el que muestra el % disponible."""
+    return FileResponse(STATIC_DIR / "favicon.svg", media_type="image/svg+xml")
+
+
 @app.get("/api/status")
 async def get_status() -> dict[str, Any]:
     """Devuelve la configuración actual y el último snapshot almacenado."""
@@ -169,6 +178,17 @@ async def get_history(
     """Devuelve el % disponible de cada límite en las últimas `hours` horas."""
     points = await asyncio.to_thread(load_history, hours)
     return {"hours": hours, "points": points}
+
+
+@app.get("/api/history.csv")
+async def get_history_csv(hours: float = Query(24 * 30, gt=0, le=24 * 30)) -> Response:
+    """Descarga el historial de cuotas en CSV."""
+    text = await asyncio.to_thread(history_csv, hours)
+    return Response(
+        "\ufeff" + text,  # BOM: Excel reconoce así UTF-8
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="historial-cuotas.csv"'},
+    )
 
 
 @app.get("/api/config")

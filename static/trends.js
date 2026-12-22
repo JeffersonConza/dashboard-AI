@@ -61,7 +61,9 @@
 
   function kindSuffix(kind) {
     const m = /^weekly_(\w+)$/.exec(kind || "");
-    return m ? ` (${m[1].charAt(0).toUpperCase()}${m[1].slice(1)})` : "";
+    if (!m) return "";
+    const name = m[1].replace(/_/g, " ");
+    return ` (${name.charAt(0).toUpperCase()}${name.slice(1)})`;
   }
 
   // Serie = clave estable "proveedor:grupo:tipo". Las desconocidas toman las
@@ -329,6 +331,7 @@
               <tbody>${rows}</tbody>
             </table>
           </div>
+          <a class="trend-download" href="/api/history.csv" download>Descargar historial en CSV (30 días)</a>
           ${times.length > 200 ? `<p class="trend-note">Se muestran las 200 capturas más recientes.</p>` : ""}
         </div>
       </details>`;

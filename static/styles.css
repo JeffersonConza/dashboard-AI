@@ -1572,6 +1572,15 @@ code {
   .lumina-speech-bubble {
     min-width: 170px;
   }
+
+  /* Oculta también ocupa sitio: que no ensanche la página en móvil. El tamaño
+     cambia al terminar el desvanecido. */
+  .lumina-speech-bubble:not(.is-visible) {
+    min-width: 0;
+    max-width: 100%;
+    transition: opacity 0.24s ease, transform 0.24s ease, visibility 0.24s ease,
+                min-width 0s 0.24s, max-width 0s 0.24s;
+  }
 }
 
 /* Reacción Expresiva al Cambio de Tema */
@@ -1904,7 +1913,7 @@ code {
 
 @media (max-width: 860px) {
   .panels-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -2976,7 +2985,7 @@ summary:focus-visible,
 
 .trend-charts {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
   gap: 1rem 1.5rem;
 }
 
@@ -3582,4 +3591,22 @@ summary:focus-visible,
   .lumina-companion[data-quota="critical"] {
     animation: none;
   }
+}
+
+/* ---- Aviso de config.json dañado, predicción y descarga ---- */
+.config-warning {
+  margin-bottom: 1.25rem;
+}
+
+.limit-forecast {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--warn);
+}
+
+.trend-download {
+  display: inline-block;
+  margin-top: 0.6rem;
+  font-size: 0.8rem;
+  color: var(--text);
 }

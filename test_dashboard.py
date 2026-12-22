@@ -8,11 +8,12 @@ import re
 import sys
 import time
 
+import pytest
 from fastapi.testclient import TestClient
 
+import collectors
 from app import app
 from collectors import (
-    CONFIG_PATH,
     capture_cli_usage,
     parse_antigravity_usage,
     parse_claude_stats,
@@ -21,6 +22,15 @@ from collectors import (
     sanitize_snapshot,
 )
 from vt100 import TerminalScreen
+
+
+@pytest.fixture(autouse=True)
+def _isolated_files(tmp_path, monkeypatch) -> None:
+    """Ninguna prueba toca config.json ni .cache del usuario."""
+    monkeypatch.setattr(collectors, "CONFIG_PATH", tmp_path / "isolated-config.json")
+    monkeypatch.setattr(collectors, "CACHE_DIR", tmp_path / "isolated-cache")
+    monkeypatch.setattr(collectors, "CACHE_PATH", tmp_path / "isolated-cache" / "last_snapshot.json")
+    monkeypatch.setattr(collectors, "HISTORY_PATH", tmp_path / "isolated-cache" / "history.jsonl")
 
 
 def test_vt100_cursor_movements_and_ink_partial_redraw() -> None:
@@ -160,7 +170,7 @@ def test_fastapi_endpoints() -> None:
     assert r_cfg.status_code == 200
     orig_cfg = r_cfg.json()
 
-    before = CONFIG_PATH.read_text(encoding="utf-8") if CONFIG_PATH.exists() else None
+    before = collectors.CONFIG_PATH.read_text(encoding="utf-8") if collectors.CONFIG_PATH.exists() else None
     try:
         r_post = client.post(
             "/api/config",
@@ -169,7 +179,7 @@ def test_fastapi_endpoints() -> None:
         assert r_post.status_code == 200
     finally:
         if before is not None:
-            CONFIG_PATH.write_text(before, encoding="utf-8")
+            collectors.CONFIG_PATH.write_text(before, encoding="utf-8")
 
 
 # ---------------------------------------------------------------------------
@@ -225,7 +235,7 @@ Usage by model:
 
 def test_config_rejects_option_like_ids_and_bad_workdir() -> None:
     client = TestClient(app)
-    before = CONFIG_PATH.read_text(encoding="utf-8") if CONFIG_PATH.exists() else None
+    before = collectors.CONFIG_PATH.read_text(encoding="utf-8") if collectors.CONFIG_PATH.exists() else None
     try:
         r = client.post(
             "/api/config", json={"claude_session_id": "--dangerously-skip-permissions"}
@@ -236,28 +246,28 @@ def test_config_rejects_option_like_ids_and_bad_workdir() -> None:
         r = client.post("/api/config", json={"auto_refresh_seconds": -5})
         assert r.status_code == 422
         if before is not None:
-            assert CONFIG_PATH.read_text(encoding="utf-8") == before
+            assert collectors.CONFIG_PATH.read_text(encoding="utf-8") == before
         else:
-            assert not CONFIG_PATH.exists()
+            assert not collectors.CONFIG_PATH.exists()
     finally:
         if before is not None:
-            CONFIG_PATH.write_text(before, encoding="utf-8")
-        elif CONFIG_PATH.exists():
-            CONFIG_PATH.unlink()
+            collectors.CONFIG_PATH.write_text(before, encoding="utf-8")
+        elif collectors.CONFIG_PATH.exists():
+            collectors.CONFIG_PATH.unlink()
 
 
 def test_config_auto_refresh_is_clamped() -> None:
     client = TestClient(app)
-    before = CONFIG_PATH.read_text(encoding="utf-8") if CONFIG_PATH.exists() else None
+    before = collectors.CONFIG_PATH.read_text(encoding="utf-8") if collectors.CONFIG_PATH.exists() else None
     try:
         r = client.post("/api/config", json={"auto_refresh_seconds": 5})
         assert r.status_code == 200
         assert r.json()["auto_refresh_seconds"] == 30
     finally:
         if before is not None:
-            CONFIG_PATH.write_text(before, encoding="utf-8")
-        elif CONFIG_PATH.exists():
-            CONFIG_PATH.unlink()
+            collectors.CONFIG_PATH.write_text(before, encoding="utf-8")
+        elif collectors.CONFIG_PATH.exists():
+            collectors.CONFIG_PATH.unlink()
 
 
 def test_cross_origin_and_foreign_host_are_blocked() -> None:
@@ -824,9 +834,9 @@ def test_lumina_interactive_features() -> None:
     lumina_js = (root / "static" / "lumina.js").read_text(encoding="utf-8")
 
     # 1. Versionado y estructura en HTML
-    assert "/static/styles.css?v=17" in index_html
+    assert "/static/styles.css?v=18" in index_html
     assert "/static/lumina.js?v=17" in index_html
-    assert "/static/app.js?v=17" in index_html
+    assert "/static/app.js?v=18" in index_html
     assert 'id="lumina-companion"' in index_html
     assert 'id="lumina-creature"' in index_html
     assert 'id="lumina-accessory"' in index_html
@@ -1865,7 +1875,7 @@ def test_trend_section_and_script_are_served() -> None:
     client = TestClient(app)
     html = client.get("/").text
     assert 'id="trend-section"' in html
-    assert "/static/trends.js?v=16" in html
+    assert "/static/trends.js?v=17" in html
     js = client.get("/static/trends.js")
     assert js.status_code == 200
     assert "/api/history" in js.text
@@ -2723,3 +2733,127 @@ console.log(JSON.stringify({{
     assert data["nights"] == list(nights.values())
     assert dict(zip(expected, data["seasons"])) == expected
     assert data["prefs"] == [None, "halloween", "navidad", "navidad"]
+
+
+def test_antigravity_group_name_drops_conversation_text() -> None:
+    sample = """
+└ Models & Quota
+GEMINI MODELStaron las tres mejoras para el resumen
+Models within this group: Gemini Pro
+Weekly Limit Remaining
+[████] 82.22%
+Refreshes in 164h 3m
+CLAUDE AND GPT MODELS
+Models within this group: Claude Opus 5.5
+Weekly Limit Remaining
+[████] 50.00%
+Quota available
+"""
+    parsed = parse_antigravity_usage(sample)
+    assert [g["name"] for g in parsed["groups"]] == ["GEMINI MODELS", "CLAUDE AND GPT MODELS"]
+    series = collectors.history_series({"provider": "antigravity", "ok": True, "parsed": parsed})
+    assert series[0]["key"] == "antigravity:gemini-models:weekly"
+    assert collectors._clean_group_name("OTHER THINGS y texto privado") == "OTHER THINGS"
+    assert collectors._clean_group_name("texto privado") == "OTHER MODELS"
+
+
+def test_weekly_limits_of_any_model_are_kept_apart() -> None:
+    kinds = {
+        "Current week (all models)": "weekly",
+        "Current week (Opus)": "weekly_opus",
+        "Current week (Sonnet only)": "weekly_sonnet",
+        "Current week (Fable)": "weekly_fable",
+        "Current week (Fable 5.2)": "weekly_fable_5_2",
+        "Weekly Limit Remaining": "weekly",
+        "Current session": "five_hour",
+    }
+    assert {k: collectors._history_kind(k) for k in kinds} == kinds
+    assert collectors._translate_claude_limit("Current week (Fable)") == "Límite semanal (Fable)"
+    assert collectors._translate_claude_limit("Current week (all models)") == "Límite semanal"
+
+
+def test_broken_config_is_reported_and_backed_up() -> None:
+    client = TestClient(app)
+    assert client.get("/api/status").json()["config_problem"] is None
+    broken = '{"claude_session_id": "abc-123", roto'
+    collectors.CONFIG_PATH.write_text(broken, encoding="utf-8")
+    assert "config.json" in client.get("/api/status").json()["config_problem"]
+
+    assert client.post("/api/config", json={"auto_refresh_seconds": 300}).status_code == 200
+    backups = list(collectors.CONFIG_PATH.parent.glob("isolated-config.json.bak-*"))
+    assert [b.read_text(encoding="utf-8") for b in backups] == [broken]
+    assert client.get("/api/status").json()["config_problem"] is None
+    # Un config.json sano no genera copias
+    assert client.post("/api/config", json={"auto_refresh_seconds": 60}).status_code == 200
+    assert len(list(collectors.CONFIG_PATH.parent.glob("isolated-config.json.bak-*"))) == 1
+
+
+def test_history_csv_and_favicon() -> None:
+    client = TestClient(app)
+    collectors.append_history(
+        {
+            "provider": "claude",
+            "ok": True,
+            "captured_at": collectors._now_iso(),
+            "parsed": {"limits": [{"label": "Current session", "remaining_pct": 88.0}]},
+        }
+    )
+    res = client.get("/api/history.csv")
+    assert res.status_code == 200 and "attachment" in res.headers["content-disposition"]
+    rows = res.content.decode("utf-8-sig").splitlines()
+    assert rows[0] == "captura,proveedor,grupo,limite,disponible_pct"
+    assert rows[1].endswith(",claude,CLAUDE CODE,five_hour,88.0") and len(rows) == 2
+    assert client.get("/favicon.ico").headers["content-type"].startswith("image/svg+xml")
+
+
+def test_exhaustion_forecast() -> None:
+    import shutil
+    import subprocess
+    from pathlib import Path
+
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node no disponible")
+    app_js = Path(__file__).resolve().parent / "static" / "app.js"
+    # Las claves de JS deben coincidir con las que guarda Python
+    labels = [
+        ("antigravity", "GEMINI MODELS", "Weekly Limit Remaining"),
+        ("antigravity", "CLAUDE AND GPT MODELS", "Five Hour Limit Remaining"),
+        ("claude", "CLAUDE CODE", "Current session"),
+        ("claude", "CLAUDE CODE", "Current week (all models)"),
+        ("claude", "CLAUDE CODE", "Current week (Sonnet only)"),
+        ("claude", "CLAUDE CODE", "Current week (Fable 5.2)"),
+    ]
+    expected_keys = [
+        f"{p}:{collectors._slug(g)}:{collectors._history_kind(lbl)}" for p, g, lbl in labels
+    ]
+    script = f"""
+require({json.dumps(str(app_js))});
+const f = globalThis.__dashboardFormatters;
+const H = 3600000, now = Date.parse("2026-12-21T12:00:00Z");
+const run = (label, vals, resetH) => {{
+  const key = f.historyKey("claude", "", {{ label }});
+  const pts = vals.map(([h, v]) => ({{ t: new Date(now + h * H).toISOString(), series: [{{ key, remaining_pct: v }}] }}));
+  const eta = f.computeExhaustion(pts, key, {{ label }}, {{ kind: "countdown", targetDate: new Date(now + resetH * H) }}, now);
+  return eta === null ? null : Math.round(((eta - now) / H) * 100) / 100;
+}};
+const S = "Current session", W = "Current week (all models)";
+console.log(JSON.stringify({{
+  keys: {json.dumps(labels)}.map(([p, g, label]) => f.historyKey(p, g, {{ label }})),
+  etas: [
+    run(S, [[-1, 60], [0, 30]], 3),              // 30 puntos/h: se agota en 1 h
+    run(S, [[-1, 60], [0, 30]], 0.5),            // se reinicia antes
+    run(S, [[-1, 60], [0, 59]], 3),              // casi sin consumo
+    run(S, [[-0.1, 60], [0, 30]], 3),            // muy pocas muestras
+    run(S, [[-1.4, 5], [-1, 100], [0, 60]], 4),  // ignora lo anterior al reinicio
+    run(S, [[-1.4, 60], [-0.9, 30]], 3),         // captura vieja
+    run(W, [[-12, 50], [0, 38]], 100),           // 1 punto/h: 38 h
+    run(W, [[-2, 50], [0, 38]], 100),            // tramo corto para la semana
+  ],
+}}));
+"""
+    out = subprocess.run([node, "-e", script], capture_output=True, text=True, check=False)
+    assert out.returncode == 0, out.stderr
+    data = json.loads(out.stdout)
+    assert data["keys"] == expected_keys
+    assert data["etas"] == [1, None, None, None, 1.5, None, 38, None]
