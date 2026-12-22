@@ -29,12 +29,52 @@
   --badge-load-text: #0369a1;
   --agy-dot: #3b82f6;
   --claude-dot: #b45309;
+  --accent: #3b82f6;
   --auto-accent: #3b82f6;
   --auto-track: var(--border);
   --focus-ring: #2563eb;
   --backdrop: rgba(24, 24, 27, 0.35);
+  --ai-core-nucleus: #2563eb;
+  --ai-core-glow: rgba(37, 99, 235, 0.45);
+  --ai-core-ring: rgba(37, 99, 235, 0.32);
+  --ai-core-node: #1d4ed8;
+  --lumina-bg: rgba(255, 255, 255, 0.86);
+  --lumina-border: rgba(226, 232, 240, 0.95);
+  --lumina-shadow: rgba(99, 102, 241, 0.09);
+  --lumina-halo: rgba(147, 197, 253, 0.42);
+  --lumina-halo-meditate: rgba(129, 140, 248, 0.65);
+  --lumina-body-top: #60a5fa;
+  --lumina-body-bottom: #6366f1;
+  --lumina-glass: rgba(255, 255, 255, 0.68);
+  --lumina-inner-glow: radial-gradient(circle at 50% 30%, rgba(255, 255, 255, 0.45), rgba(99, 102, 241, 0.22));
+  --lumina-visor: #1e1b4b;
+  --lumina-eye: #38bdf8;
+  --lumina-eye-glow: rgba(56, 189, 248, 0.9);
+  --lumina-blush: rgba(244, 114, 182, 0.48);
+  --lumina-wing: rgba(99, 102, 241, 0.28);
+  --lumina-sparkle: #818cf8;
+  --lumina-quota-healthy-halo: rgba(56, 189, 248, 0.42);
+  --lumina-quota-healthy-spark: #0284c7;
+  --lumina-quota-low-halo: rgba(245, 158, 11, 0.42);
+  --lumina-quota-low-spark: #f59e0b;
+  --lumina-quota-error-halo: rgba(239, 68, 68, 0.36);
+  --lumina-quota-error-spark: #dc2626;
+  --lumina-text: #1e293b;
+  --lumina-subtext: #64748b;
+  --lumina-ground-shadow: rgba(30, 27, 75, 0.16);
   --mono: "JetBrains Mono", "Fira Code", "Cascadia Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --card-shadow: 0 1px 2px rgba(24, 24, 27, 0.04);
+  --pace-marker: #18181b;
+  --heat-0: #f4f4f5;
+  --heat-1: #fde68a;
+  --heat-2: #fbbf24;
+  --heat-3: #f59e0b;
+  --heat-4: #b45309;
+  --tok-input: #3b82f6;
+  --tok-output: #8b5cf6;
+  --tok-cache-read: #10b981;
+  --tok-cache-write: #f59e0b;
   color-scheme: light;
 }
 
@@ -68,10 +108,50 @@
   --badge-load-text: #7dd3fc;
   --agy-dot: #60a5fa;
   --claude-dot: #f59e0b;
+  --accent: #60a5fa;
   --auto-accent: #60a5fa;
   --auto-track: var(--border);
   --focus-ring: #60a5fa;
   --backdrop: rgba(0, 0, 0, 0.65);
+  --ai-core-nucleus: #60a5fa;
+  --ai-core-glow: rgba(96, 165, 250, 0.55);
+  --ai-core-ring: rgba(96, 165, 250, 0.38);
+  --ai-core-node: #93c5fd;
+  --lumina-bg: rgba(24, 24, 32, 0.86);
+  --lumina-border: rgba(63, 63, 78, 0.85);
+  --lumina-shadow: rgba(0, 0, 0, 0.35);
+  --lumina-halo: rgba(129, 140, 248, 0.36);
+  --lumina-halo-meditate: rgba(192, 132, 252, 0.7);
+  --lumina-body-top: #38bdf8;
+  --lumina-body-bottom: #818cf8;
+  --lumina-glass: rgba(255, 255, 255, 0.72);
+  --lumina-inner-glow: radial-gradient(circle at 50% 30%, rgba(224, 242, 254, 0.4), rgba(168, 85, 247, 0.22));
+  --lumina-visor: #0f172a;
+  --lumina-eye: #e0f2fe;
+  --lumina-eye-glow: rgba(56, 189, 248, 0.95);
+  --lumina-blush: rgba(244, 114, 182, 0.45);
+  --lumina-wing: rgba(167, 139, 250, 0.36);
+  --lumina-sparkle: #c084fc;
+  --lumina-quota-healthy-halo: rgba(56, 189, 248, 0.55);
+  --lumina-quota-healthy-spark: #38bdf8;
+  --lumina-quota-low-halo: rgba(245, 158, 11, 0.5);
+  --lumina-quota-low-spark: #fbbf24;
+  --lumina-quota-error-halo: rgba(248, 113, 113, 0.42);
+  --lumina-quota-error-spark: #f87171;
+  --lumina-text: #f1f5f9;
+  --lumina-subtext: #94a3b8;
+  --lumina-ground-shadow: rgba(0, 0, 0, 0.42);
+  --card-shadow: 0 2px 8px rgba(0, 0, 0, 0.24);
+  --pace-marker: #fafafa;
+  --heat-0: #1b1b20;
+  --heat-1: #452809;
+  --heat-2: #78350f;
+  --heat-3: #d97706;
+  --heat-4: #fbbf24;
+  --tok-input: #60a5fa;
+  --tok-output: #a78bfa;
+  --tok-cache-read: #34d399;
+  --tok-cache-write: #fbbf24;
   /* Scrollbars, <select> nativo e input numérico en oscuro */
   color-scheme: dark;
 }
@@ -143,6 +223,1375 @@ code {
   font-size: 1.2rem;
   font-weight: 600;
   letter-spacing: -0.02em;
+}
+
+.brand-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+/* Núcleo Cuántico 3D Giroscópico */
+.ai-quantum-core {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  perspective: 300px;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
+.core-nucleus {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ai-core-nucleus);
+  box-shadow: 0 0 10px var(--ai-core-glow);
+  will-change: transform, opacity;
+  animation: core-nucleus-pulse 2.2s ease-in-out infinite alternate;
+}
+
+.core-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1.5px solid var(--ai-core-ring);
+  will-change: transform;
+}
+
+.core-ring.ring-1 {
+  transform: rotateX(64deg) rotateY(18deg);
+  animation: ring-spin-1 6s linear infinite;
+}
+
+.core-ring.ring-2 {
+  transform: rotateX(64deg) rotateY(-42deg);
+  animation: ring-spin-2 7.5s linear infinite;
+}
+
+.core-node {
+  position: absolute;
+  top: -2.5px;
+  left: 50%;
+  margin-left: -2.5px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--ai-core-node);
+  box-shadow: 0 0 6px var(--ai-core-glow);
+}
+
+@keyframes core-nucleus-pulse {
+  0% {
+    transform: scale(0.85);
+    opacity: 0.75;
+  }
+  100% {
+    transform: scale(1.25);
+    opacity: 1;
+    box-shadow: 0 0 14px var(--ai-core-glow);
+  }
+}
+
+@keyframes ring-spin-1 {
+  from {
+    transform: rotateX(64deg) rotateY(18deg) rotateZ(0deg);
+  }
+  to {
+    transform: rotateX(64deg) rotateY(18deg) rotateZ(360deg);
+  }
+}
+
+@keyframes ring-spin-2 {
+  from {
+    transform: rotateX(64deg) rotateY(-42deg) rotateZ(0deg);
+  }
+  to {
+    transform: rotateX(64deg) rotateY(-42deg) rotateZ(-360deg);
+  }
+}
+
+/* Lumina: Mascota / Criatura AI Flotante y Estética */
+.lumina-companion {
+  position: relative;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  padding: 0.35rem 0.85rem 0.35rem 0.55rem;
+  background: var(--lumina-bg);
+  border: 1px solid var(--lumina-border);
+  border-radius: 999px;
+  box-shadow: 0 4px 12px var(--lumina-shadow);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  user-select: none;
+  cursor: pointer;
+  outline: none;
+  transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1),
+              box-shadow 0.25s ease,
+              border-color 0.25s ease,
+              background-color 0.25s ease;
+}
+
+.lumina-companion:focus-visible {
+  outline: 2px solid var(--lumina-sparkle);
+  outline-offset: 2px;
+}
+
+.lumina-companion:hover {
+  transform: translateY(-2.5px) scale(1.03);
+  box-shadow: 0 6px 20px var(--lumina-shadow), 0 0 18px var(--lumina-halo);
+  border-color: var(--lumina-sparkle);
+}
+
+.lumina-companion:active {
+  transform: translateY(0px) scale(0.98);
+}
+
+/* Modo Concentración / Meditación durante refresco */
+.lumina-companion[data-state="refreshing"] {
+  border-color: var(--lumina-sparkle);
+  box-shadow: 0 4px 18px var(--lumina-shadow), 0 0 22px var(--lumina-halo-meditate);
+}
+
+.lumina-companion[data-state="refreshing"] .lumina-vibe {
+  color: var(--lumina-sparkle);
+}
+
+/* Reacción biológica a los niveles de cuota */
+.lumina-companion[data-quota="healthy"] {
+  box-shadow: 0 4px 14px var(--lumina-shadow), 0 0 16px var(--lumina-quota-healthy-halo);
+}
+
+.lumina-companion[data-quota="healthy"] .lumina-halo {
+  background: radial-gradient(circle, var(--lumina-quota-healthy-halo) 0%, rgba(56, 189, 248, 0.16) 42%, transparent 74%);
+}
+
+.lumina-companion[data-quota="healthy"] .antenna-bulb {
+  box-shadow: 0 0 8px var(--lumina-quota-healthy-spark), 0 0 14px var(--lumina-eye-glow);
+}
+
+.lumina-companion[data-quota="low"] {
+  border-color: rgba(245, 158, 11, 0.55);
+  box-shadow: 0 4px 14px var(--lumina-shadow), 0 0 18px var(--lumina-quota-low-halo);
+}
+
+.lumina-companion[data-quota="low"] .lumina-halo {
+  background: radial-gradient(circle, var(--lumina-quota-low-halo) 0%, rgba(245, 158, 11, 0.18) 45%, transparent 74%);
+}
+
+.lumina-companion[data-quota="low"] .antenna-bulb {
+  background: radial-gradient(circle at 35% 35%, #ffffff 0%, #fbbf24 55%, var(--lumina-quota-low-spark) 100%);
+  box-shadow: 0 0 8px var(--lumina-quota-low-spark), 0 0 14px rgba(245, 158, 11, 0.6);
+}
+
+.lumina-companion[data-quota="low"] .antenna-spark-core {
+  color: #fffbeb;
+  text-shadow: 0 0 5px var(--lumina-quota-low-spark), 0 0 10px #fbbf24;
+}
+
+.lumina-companion[data-quota="low"] .lumina-vibe {
+  color: #d97706;
+}
+
+[data-theme="dark"] .lumina-companion[data-quota="low"] .lumina-vibe {
+  color: #fbbf24;
+}
+
+.lumina-companion[data-quota="error"] {
+  border-color: rgba(239, 68, 68, 0.55);
+  box-shadow: 0 4px 14px var(--lumina-shadow), 0 0 18px var(--lumina-quota-error-halo);
+}
+
+.lumina-companion[data-quota="error"] .lumina-halo {
+  background: radial-gradient(circle, var(--lumina-quota-error-halo) 0%, rgba(239, 68, 68, 0.16) 45%, transparent 74%);
+}
+
+.lumina-companion[data-quota="error"] .antenna-bulb {
+  background: radial-gradient(circle at 35% 35%, #ffffff 0%, #fca5a5 55%, var(--lumina-quota-error-spark) 100%);
+  box-shadow: 0 0 8px var(--lumina-quota-error-spark), 0 0 14px rgba(239, 68, 68, 0.6);
+}
+
+.lumina-companion[data-quota="error"] .antenna-spark-core {
+  color: #fef2f2;
+  text-shadow: 0 0 5px var(--lumina-quota-error-spark), 0 0 10px #f87171;
+}
+
+.lumina-companion[data-quota="error"] .lumina-vibe {
+  color: var(--danger);
+}
+
+.lumina-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+/* Partículas Estelares / Sparkles flotantes */
+.sparkle {
+  position: absolute;
+  font-size: 0.65rem;
+  color: var(--lumina-sparkle);
+  pointer-events: none;
+  line-height: 1;
+  text-shadow: 0 0 6px var(--lumina-sparkle);
+  will-change: transform, opacity;
+}
+
+.sparkle.sp-1 {
+  top: -6px;
+  left: 2px;
+  font-size: 0.72rem;
+  animation: sparkle-drift-1 3.2s ease-in-out infinite;
+}
+
+.sparkle.sp-2 {
+  bottom: -4px;
+  left: 32px;
+  font-size: 0.55rem;
+  animation: sparkle-drift-2 2.7s ease-in-out infinite 0.9s;
+}
+
+.sparkle.sp-3 {
+  top: -4px;
+  right: 6px;
+  font-size: 0.6rem;
+  animation: sparkle-drift-3 3.6s ease-in-out infinite 1.8s;
+}
+
+.sparkle.sp-4 {
+  top: 14px;
+  right: -5px;
+  font-size: 0.5rem;
+  animation: sparkle-drift-4 3.4s ease-in-out infinite 0.4s;
+}
+
+@keyframes sparkle-drift-1 {
+  0%, 100% {
+    transform: translate(0, 0) scale(0.65) rotate(0deg);
+    opacity: 0.35;
+  }
+  50% {
+    transform: translate(-3px, -4px) scale(1.15) rotate(45deg);
+    opacity: 1;
+  }
+}
+
+@keyframes sparkle-drift-2 {
+  0%, 100% {
+    transform: translate(0, 0) scale(0.8) rotate(0deg);
+    opacity: 0.4;
+  }
+  50% {
+    transform: translate(3px, -3px) scale(1.2) rotate(-35deg);
+    opacity: 0.95;
+  }
+}
+
+@keyframes sparkle-drift-3 {
+  0%, 100% {
+    transform: translate(0, 0) scale(0.6) rotate(0deg);
+    opacity: 0.25;
+  }
+  50% {
+    transform: translate(2px, -5px) scale(1.25) rotate(30deg);
+    opacity: 0.9;
+  }
+}
+
+@keyframes sparkle-drift-4 {
+  0%, 100% {
+    transform: translate(0, 0) scale(0.7) rotate(0deg);
+    opacity: 0.3;
+  }
+  50% {
+    transform: translate(-2px, -3px) scale(1.15) rotate(-25deg);
+    opacity: 0.85;
+  }
+}
+
+/* Contenedor de la criatura y su sombra */
+.lumina-creature-wrap {
+  position: relative;
+  width: 36px;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* Halo luminoso ambiental */
+.lumina-halo {
+  position: absolute;
+  inset: 1px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--lumina-halo) 0%, rgba(147, 197, 253, 0.12) 42%, transparent 74%);
+  pointer-events: none;
+  will-change: transform, opacity;
+  animation: lumina-halo-breathe 2.8s ease-in-out infinite alternate;
+  transition: background 0.3s ease;
+}
+
+@keyframes lumina-halo-breathe {
+  0% {
+    transform: scale(0.85);
+    opacity: 0.45;
+  }
+  100% {
+    transform: scale(1.32);
+    opacity: 0.85;
+  }
+}
+
+.lumina-companion[data-state="refreshing"] .lumina-halo {
+  animation: lumina-halo-meditate 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes lumina-halo-meditate {
+  0% {
+    transform: scale(0.9);
+    opacity: 0.55;
+    background: radial-gradient(circle, var(--lumina-halo-meditate) 0%, transparent 72%);
+  }
+  100% {
+    transform: scale(1.58);
+    opacity: 0.95;
+    background: radial-gradient(circle, var(--lumina-halo-meditate) 18%, transparent 78%);
+  }
+}
+
+/* La criatura que levita */
+.lumina-creature {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  will-change: transform;
+  animation: lumina-float 3s ease-in-out infinite;
+  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.lumina-companion:hover .lumina-creature {
+  animation-play-state: paused;
+  transform: translateY(-5px) scale(1.08) rotate(-3.5deg);
+}
+
+.lumina-creature.is-jumping {
+  animation: lumina-jump 0.65s cubic-bezier(0.28, 1.4, 0.4, 1) !important;
+}
+
+.lumina-creature.is-flipping {
+  animation: lumina-barrel-roll 0.95s cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+  z-index: 5;
+}
+
+.lumina-companion[data-state="refreshing"] .lumina-creature {
+  animation: lumina-meditate-float 2.2s ease-in-out infinite;
+}
+
+@keyframes lumina-float {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-4.5px) rotate(1.8deg);
+  }
+}
+
+@keyframes lumina-meditate-float {
+  0%, 100% {
+    transform: translateY(0) rotate(0deg) scale(1);
+  }
+  50% {
+    transform: translateY(-5.5px) rotate(2deg) scale(1.05);
+  }
+}
+
+@keyframes lumina-jump {
+  0% {
+    transform: translateY(0) scale(1);
+  }
+  22% {
+    transform: translateY(2px) scale(1.12, 0.88);
+  }
+  52% {
+    transform: translateY(-13px) scale(0.92, 1.12) rotate(-4deg);
+  }
+  78% {
+    transform: translateY(-2px) scale(1.04, 0.96) rotate(2deg);
+  }
+  100% {
+    transform: translateY(0) scale(1) rotate(0deg);
+  }
+}
+
+@keyframes lumina-barrel-roll {
+  0% {
+    transform: translateY(0) rotate(0deg) scale(1);
+  }
+  16% {
+    transform: translateY(2px) rotate(-14deg) scale(1.1, 0.9);
+  }
+  42% {
+    transform: translateY(-22px) rotate(180deg) scale(1.22);
+  }
+  68% {
+    transform: translateY(-12px) rotate(325deg) scale(1.1);
+  }
+  86% {
+    transform: translateY(1.5px) rotate(360deg) scale(1.05, 0.95);
+  }
+  100% {
+    transform: translateY(0) rotate(360deg) scale(1);
+  }
+}
+
+/* Antena de la criatura */
+.lumina-antenna {
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 1.5px;
+  height: 8px;
+  background: linear-gradient(to top, var(--lumina-body-top), var(--lumina-sparkle));
+  transform-origin: bottom center;
+  animation: lumina-antenna-wiggle 3s ease-in-out infinite;
+}
+
+.antenna-bulb {
+  position: absolute;
+  top: -3.5px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 5.5px;
+  height: 5.5px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #ffffff 0%, var(--lumina-eye) 55%, var(--lumina-sparkle) 100%);
+  box-shadow: 0 0 6px var(--lumina-eye-glow), 0 0 10px var(--lumina-sparkle);
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.antenna-spark-core {
+  position: absolute;
+  top: -1px;
+  left: 50%;
+  transform: translate(-50%, -50%) scale(0.7);
+  font-size: 7px;
+  line-height: 1;
+  color: #ffffff;
+  text-shadow: 0 0 4px var(--lumina-sparkle), 0 0 8px #ffffff;
+  pointer-events: none;
+  animation: lumina-spark-twinkle 2.4s ease-in-out infinite;
+}
+
+@keyframes lumina-spark-twinkle {
+  0%, 100% {
+    transform: translate(-50%, -50%) scale(0.65) rotate(0deg);
+    opacity: 0.65;
+  }
+  50% {
+    transform: translate(-50%, -50%) scale(1.1) rotate(45deg);
+    opacity: 1;
+  }
+}
+
+.lumina-companion[data-state="refreshing"] .antenna-bulb {
+  box-shadow: 0 0 10px var(--lumina-sparkle), 0 0 16px var(--lumina-eye-glow);
+  transform: translateX(-50%) scale(1.2);
+}
+
+.lumina-companion[data-state="refreshing"] .antenna-spark-core {
+  animation: lumina-spark-spin 1.8s linear infinite;
+  opacity: 1;
+}
+
+@keyframes lumina-spark-spin {
+  0% {
+    transform: translate(-50%, -50%) rotate(0deg) scale(1.1);
+  }
+  50% {
+    transform: translate(-50%, -50%) rotate(180deg) scale(1.35);
+  }
+  100% {
+    transform: translate(-50%, -50%) rotate(360deg) scale(1.1);
+  }
+}
+
+@keyframes lumina-antenna-wiggle {
+  0%, 100% {
+    transform: translateX(-50%) rotate(0deg);
+  }
+  25% {
+    transform: translateX(-50%) rotate(-8deg);
+  }
+  75% {
+    transform: translateX(-50%) rotate(8deg);
+  }
+}
+
+/* Alitas / Cuernitos energéticos laterales */
+.lumina-wing {
+  position: absolute;
+  top: 6px;
+  width: 7px;
+  height: 12px;
+  background: var(--lumina-wing);
+  border-radius: 50% 50% 40% 40%;
+  backdrop-filter: blur(2px);
+  will-change: transform;
+}
+
+.lumina-wing.wing-left {
+  left: -5px;
+  transform-origin: right center;
+  animation: lumina-wing-flutter-left 2s ease-in-out infinite;
+}
+
+.lumina-wing.wing-right {
+  right: -5px;
+  transform-origin: left center;
+  animation: lumina-wing-flutter-right 2s ease-in-out infinite;
+}
+
+.lumina-companion[data-state="refreshing"] .lumina-wing.wing-left {
+  animation: lumina-wing-flutter-fast-left 1s ease-in-out infinite;
+}
+
+.lumina-companion[data-state="refreshing"] .lumina-wing.wing-right {
+  animation: lumina-wing-flutter-fast-right 1s ease-in-out infinite;
+}
+
+@keyframes lumina-wing-flutter-left {
+  0%, 100% {
+    transform: rotate(-16deg) scale(0.95);
+  }
+  50% {
+    transform: rotate(-34deg) scale(1.05);
+  }
+}
+
+@keyframes lumina-wing-flutter-right {
+  0%, 100% {
+    transform: rotate(16deg) scale(0.95);
+  }
+  50% {
+    transform: rotate(34deg) scale(1.05);
+  }
+}
+
+@keyframes lumina-wing-flutter-fast-left {
+  0%, 100% {
+    transform: rotate(-18deg) scale(0.95);
+  }
+  50% {
+    transform: rotate(-42deg) scale(1.08);
+  }
+}
+
+@keyframes lumina-wing-flutter-fast-right {
+  0%, 100% {
+    transform: rotate(18deg) scale(0.95);
+  }
+  50% {
+    transform: rotate(42deg) scale(1.08);
+  }
+}
+
+/* Cuerpo de cápsula / orbe con acabado cristal/glassmorphism */
+.lumina-body {
+  position: relative;
+  width: 28px;
+  height: 26px;
+  border-radius: 14px 14px 12px 12px;
+  background: linear-gradient(135deg, var(--lumina-body-top) 0%, var(--lumina-body-bottom) 100%);
+  box-shadow: inset 0 1px 1.5px rgba(255, 255, 255, 0.65),
+              inset 0 -1.5px 3px rgba(0, 0, 0, 0.22),
+              0 3px 10px rgba(0, 0, 0, 0.16);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+/* Reflejo de cristal superior refinado */
+.lumina-glass-sheen {
+  position: absolute;
+  top: 1.5px;
+  left: 4px;
+  right: 4px;
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(to bottom, var(--lumina-glass), rgba(255, 255, 255, 0));
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* Iluminación interna bioluminiscente */
+.lumina-inner-glow {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--lumina-inner-glow);
+  pointer-events: none;
+  opacity: 0.9;
+}
+
+/* Visor facial oscuro brillante */
+.lumina-visor {
+  position: relative;
+  width: 20px;
+  height: 15px;
+  background: var(--lumina-visor);
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45);
+  z-index: 1;
+  transform: translate(calc(var(--lumina-eye-x, 0px) * 0.35), calc(var(--lumina-eye-y, 0px) * 0.35));
+  transition: transform 0.08s ease-out;
+}
+
+/* Ojos luminosos con parpadeo y micro-expresiones */
+.lumina-eye {
+  position: absolute;
+  top: 4px;
+  width: 3.5px;
+  height: 4.5px;
+  border-radius: 999px;
+  background: var(--lumina-eye);
+  box-shadow: 0 0 5px var(--lumina-eye-glow);
+  will-change: transform;
+  animation: lumina-blink 4.2s ease-in-out infinite;
+  transition: border-radius 0.2s ease, transform 0.2s ease, height 0.2s ease, opacity 0.2s ease;
+}
+
+.lumina-eye.eye-left {
+  left: 4.5px;
+}
+
+.lumina-eye.eye-right {
+  right: 4.5px;
+}
+
+/* Expresiones dinámicas */
+.lumina-creature[data-mood="curious-left"] .lumina-eye {
+  transform: translate(calc(var(--lumina-eye-x, 0px) * 0.75 - 1.5px), calc(var(--lumina-eye-y, 0px) * 0.75));
+}
+
+.lumina-creature[data-mood="curious-right"] .lumina-eye {
+  transform: translate(calc(var(--lumina-eye-x, 0px) * 0.75 + 1.5px), calc(var(--lumina-eye-y, 0px) * 0.75));
+}
+
+.lumina-creature[data-mood="wink"] .lumina-eye.eye-right {
+  animation: none;
+  transform: translate(calc(var(--lumina-eye-x, 0px) * 0.75), calc(var(--lumina-eye-y, 0px) * 0.75)) scaleY(0.12);
+}
+
+.lumina-creature[data-mood="happy"] .lumina-eye,
+.lumina-companion:hover .lumina-eye {
+  animation: none;
+  height: 2.5px;
+  border-radius: 999px 999px 0 0;
+  box-shadow: 0 0 7px var(--lumina-eye-glow);
+  transform: translate(calc(var(--lumina-eye-x, 0px) * 0.75), calc(var(--lumina-eye-y, 0px) * 0.75 - 0.5px));
+}
+
+.lumina-creature[data-mood="meditating"] .lumina-eye,
+.lumina-companion[data-state="refreshing"] .lumina-eye {
+  animation: none;
+  height: 2px;
+  border-radius: 0 0 999px 999px;
+  box-shadow: 0 0 7px var(--lumina-eye-glow);
+  transform: translateY(0.5px);
+  opacity: 0.88;
+}
+
+/* Expresión de estrellas en los ojos (Modo Noche) y energía solar (Modo Día) */
+.lumina-creature[data-mood="starry"] .lumina-eye {
+  animation: none !important;
+  width: 5.5px !important;
+  height: 5.5px !important;
+  border-radius: 1px !important;
+  background: #c084fc !important;
+  box-shadow: 0 0 8px #a855f7, 0 0 14px #e879f9 !important;
+  clip-path: polygon(50% 0%, 65% 35%, 100% 50%, 65% 65%, 50% 100%, 35% 65%, 0% 50%, 35% 35%);
+  transform: translate(calc(var(--lumina-eye-x, 0px) * 0.75), calc(var(--lumina-eye-y, 0px) * 0.75)) scale(1.25);
+}
+
+.lumina-creature[data-mood="sunny"] .lumina-eye {
+  animation: none !important;
+  height: 3px !important;
+  border-radius: 999px 999px 0 0 !important;
+  background: #f59e0b !important;
+  box-shadow: 0 0 8px #fbbf24, 0 0 14px rgba(251, 191, 36, 0.7) !important;
+  transform: translate(calc(var(--lumina-eye-x, 0px) * 0.75), calc(var(--lumina-eye-y, 0px) * 0.75 - 0.5px));
+}
+
+.lumina-creature[data-mood="sunny"] .lumina-blush {
+  opacity: 0.95;
+  transform: scale(1.4);
+}
+
+@keyframes lumina-blink {
+  0%, 93%, 100% {
+    transform: translate(calc(var(--lumina-eye-x, 0px) * 0.75), calc(var(--lumina-eye-y, 0px) * 0.75)) scaleY(1);
+  }
+  95%, 97% {
+    transform: translate(calc(var(--lumina-eye-x, 0px) * 0.75), calc(var(--lumina-eye-y, 0px) * 0.75)) scaleY(0.1);
+  }
+}
+
+/* Mejillas sonrosadas sutiles */
+.lumina-blush {
+  position: absolute;
+  bottom: 2.5px;
+  width: 3px;
+  height: 2px;
+  border-radius: 50%;
+  background: var(--lumina-blush);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.lumina-blush.blush-left {
+  left: 3px;
+}
+
+.lumina-blush.blush-right {
+  right: 3px;
+}
+
+.lumina-creature[data-mood="happy"] .lumina-blush,
+.lumina-companion:hover .lumina-blush {
+  opacity: 0.95;
+  transform: scale(1.35);
+}
+
+/* Sombra en el suelo debajo de la criatura */
+.lumina-shadow {
+  position: absolute;
+  bottom: 0px;
+  width: 18px;
+  height: 3.5px;
+  border-radius: 50%;
+  background: var(--lumina-ground-shadow);
+  will-change: transform, opacity;
+  animation: lumina-shadow-breathe 3s ease-in-out infinite;
+  transition: transform 0.3s ease;
+}
+
+.lumina-creature.is-flipping ~ .lumina-shadow {
+  animation: lumina-shadow-flip 0.95s cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+}
+
+@keyframes lumina-shadow-breathe {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.32;
+  }
+  50% {
+    transform: scale(0.68);
+    opacity: 0.14;
+  }
+}
+
+@keyframes lumina-shadow-flip {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.32;
+  }
+  42% {
+    transform: scale(0.3);
+    opacity: 0.08;
+  }
+  86% {
+    transform: scale(1.15);
+    opacity: 0.36;
+  }
+}
+
+/* Ráfaga de micro-partículas estelares al hacer clic */
+.lumina-burst-container {
+  position: absolute;
+  inset: -15px;
+  pointer-events: none;
+  overflow: visible;
+  z-index: 10;
+}
+
+.lumina-burst-star {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  font-size: 0.65rem;
+  line-height: 1;
+  pointer-events: none;
+  user-select: none;
+  animation: lumina-particle-burst 0.85s cubic-bezier(0.15, 0.85, 0.35, 1) forwards;
+}
+
+@keyframes lumina-particle-burst {
+  0% {
+    transform: translate(-50%, -50%) translate(0, 0) scale(0.3) rotate(0deg);
+    opacity: 1;
+  }
+  60% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate(-50%, -50%) translate(var(--dx), var(--dy)) scale(1.2) rotate(var(--rot));
+    opacity: 0;
+  }
+}
+
+/* Texto descriptivo y acciones de Lumina */
+.lumina-caption {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.lumina-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+}
+
+.lumina-name {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--lumina-text);
+  letter-spacing: 0.01em;
+}
+
+.lumina-actions-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.lumina-feed-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  font-size: 0.68rem;
+  line-height: 1;
+  padding: 1px 3px;
+  margin: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  opacity: 0.72;
+  color: inherit;
+  transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1),
+              opacity 0.2s ease,
+              filter 0.2s ease;
+  user-select: none;
+}
+
+.lumina-advice-btn:hover {
+  transform: scale(1.3) rotate(-14deg);
+  opacity: 1;
+  filter: drop-shadow(0 0 5px #fbbf24);
+}
+
+.lumina-feed-btn:hover {
+  transform: scale(1.3) rotate(14deg);
+  opacity: 1;
+  filter: drop-shadow(0 0 5px var(--lumina-sparkle));
+}
+
+.lumina-feed-btn:active {
+  transform: scale(0.9);
+}
+
+.lumina-feed-btn:focus-visible {
+  outline: 2px solid var(--lumina-sparkle);
+  outline-offset: 1px;
+}
+
+.lumina-mute-btn[aria-pressed="true"] {
+  opacity: 0.48;
+}
+
+.lumina-vibe {
+  font-size: 0.63rem;
+  font-weight: 500;
+  color: var(--lumina-subtext);
+  transition: color 0.25s ease;
+}
+
+/* Lumina: Modo Sueño por Inactividad (Zzz...) */
+.lumina-companion.is-sleeping {
+  border-color: rgba(147, 197, 253, 0.35);
+  box-shadow: 0 2px 10px var(--lumina-shadow);
+}
+
+.lumina-companion.is-sleeping .lumina-vibe {
+  color: var(--lumina-sparkle);
+  font-style: italic;
+}
+
+.lumina-companion.is-sleeping .lumina-halo {
+  animation: lumina-halo-sleep 5.2s ease-in-out infinite alternate !important;
+}
+
+@keyframes lumina-halo-sleep {
+  0% {
+    transform: scale(0.82);
+    opacity: 0.18;
+  }
+  100% {
+    transform: scale(1.05);
+    opacity: 0.38;
+  }
+}
+
+.lumina-creature.is-sleeping {
+  animation: lumina-sleep-float 4.4s ease-in-out infinite !important;
+}
+
+@keyframes lumina-sleep-float {
+  0%, 100% {
+    transform: translateY(4.2px) rotate(1.4deg) scale(0.97);
+  }
+  50% {
+    transform: translateY(5.6px) rotate(-0.6deg) scale(0.95);
+  }
+}
+
+.lumina-creature.is-sleeping ~ .lumina-shadow,
+.lumina-companion.is-sleeping .lumina-shadow {
+  animation: lumina-sleep-shadow 4.4s ease-in-out infinite !important;
+}
+
+@keyframes lumina-sleep-shadow {
+  0%, 100% {
+    transform: scale(1.18);
+    opacity: 0.38;
+  }
+  50% {
+    transform: scale(1.26);
+    opacity: 0.44;
+  }
+}
+
+.lumina-creature.is-sleeping .lumina-eye {
+  animation: none !important;
+  height: 1.8px !important;
+  border-radius: 999px !important;
+  transform: translateY(1.5px) scaleX(1.1) !important;
+  box-shadow: 0 0 3px var(--lumina-eye-glow) !important;
+  opacity: 0.75;
+}
+
+.lumina-creature.is-sleeping .lumina-blush {
+  opacity: 0.4;
+  transform: scale(0.9);
+}
+
+/* Burbujas flotantes de Zzz */
+.lumina-zzz {
+  position: absolute;
+  top: 0px;
+  left: 50%;
+  font-family: var(--sans);
+  font-weight: 700;
+  font-size: 0.68rem;
+  color: var(--lumina-sparkle);
+  text-shadow: 0 0 6px var(--lumina-sparkle), 0 0 10px #ffffff;
+  pointer-events: none;
+  user-select: none;
+  line-height: 1;
+  will-change: transform, opacity;
+  animation: lumina-zzz-float 2.4s cubic-bezier(0.2, 0.8, 0.4, 1) forwards;
+  z-index: 12;
+}
+
+@keyframes lumina-zzz-float {
+  0% {
+    transform: translate(-50%, 0) scale(0.6) rotate(-8deg);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.95;
+  }
+  75% {
+    opacity: 0.75;
+  }
+  100% {
+    transform: translate(calc(-50% + var(--zzz-dx, 12px)), -36px) scale(1.2) rotate(var(--zzz-rot, 16deg));
+    opacity: 0;
+  }
+}
+
+/* Sobresalto tierno al despertar */
+.lumina-creature.is-waking {
+  animation: lumina-wake 0.75s cubic-bezier(0.25, 1.4, 0.45, 1) !important;
+}
+
+@keyframes lumina-wake {
+  0% {
+    transform: translateY(4.5px) scale(0.96);
+  }
+  32% {
+    transform: translateY(-8px) scale(1.14, 0.9) rotate(-3deg);
+  }
+  65% {
+    transform: translateY(1.5px) scale(0.98, 1.04);
+  }
+  100% {
+    transform: translateY(0) scale(1) rotate(0deg);
+  }
+}
+
+.lumina-creature.is-waking .lumina-eye {
+  height: 5px;
+  transform: scale(1.2);
+  box-shadow: 0 0 9px var(--lumina-eye-glow);
+}
+
+/* Lumina: Micro-accesorios mágicos / coleccionables */
+.lumina-accessory {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.acc-glasses-svg {
+  position: absolute;
+  top: 9px;
+  left: 50%;
+  width: 22px;
+  height: 9px;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.5));
+  animation: lumina-accessory-pop 0.38s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.acc-crown-svg {
+  position: absolute;
+  top: -11.5px;
+  left: 50%;
+  width: 20px;
+  height: 14px;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 0 5px rgba(251, 191, 36, 0.85));
+  animation: lumina-crown-float 2.8s ease-in-out infinite alternate;
+}
+
+@keyframes lumina-crown-float {
+  0% {
+    transform: translateX(-50%) translateY(0);
+  }
+  100% {
+    transform: translateX(-50%) translateY(-1.5px);
+  }
+}
+
+.acc-cap-svg {
+  position: absolute;
+  top: -9.5px;
+  left: 50%;
+  width: 24px;
+  height: 14px;
+  transform: translateX(-50%) rotate(-4deg);
+  filter: drop-shadow(0 2px 4px rgba(30, 27, 75, 0.45));
+  animation: lumina-accessory-pop 0.38s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.acc-bow-svg {
+  position: absolute;
+  top: -3.5px;
+  right: 0px;
+  width: 17px;
+  height: 13px;
+  transform: rotate(14deg);
+  filter: drop-shadow(0 0 5px rgba(244, 114, 182, 0.75));
+  animation: lumina-bow-pop 0.38s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes lumina-accessory-pop {
+  0% {
+    transform: translateX(-50%) scale(0.3) translateY(-10px);
+    opacity: 0;
+  }
+  70% {
+    transform: translateX(-50%) scale(1.15) translateY(1px);
+  }
+  100% {
+    transform: translateX(-50%) scale(1) translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes lumina-bow-pop {
+  0% {
+    transform: rotate(14deg) scale(0.3) translateY(-8px);
+    opacity: 0;
+  }
+  70% {
+    transform: rotate(14deg) scale(1.18);
+  }
+  100% {
+    transform: rotate(14deg) scale(1);
+    opacity: 1;
+  }
+}
+
+/* Lumina: Snack de Tokens y Alimentación */
+.lumina-mouth {
+  position: absolute;
+  bottom: 2.2px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 3px;
+  height: 1.5px;
+  background: transparent;
+  border-radius: 999px;
+  opacity: 0;
+  transition: all 0.2s ease;
+  pointer-events: none;
+}
+
+.lumina-creature.is-munching {
+  animation: lumina-munch 0.72s cubic-bezier(0.28, 1.4, 0.4, 1) !important;
+}
+
+@keyframes lumina-munch {
+  0% {
+    transform: scale(1, 1);
+  }
+  22% {
+    transform: scale(1.24, 0.8) translateY(2px);
+  }
+  48% {
+    transform: scale(0.85, 1.2) translateY(-6px);
+  }
+  75% {
+    transform: scale(1.1, 0.94) translateY(-1px);
+  }
+  100% {
+    transform: scale(1, 1);
+  }
+}
+
+.lumina-creature.is-munching .lumina-mouth {
+  opacity: 1;
+  width: 5px;
+  height: 3.5px;
+  background: #f472b6;
+  border-radius: 50%;
+  box-shadow: 0 0 5px rgba(244, 114, 182, 0.85);
+}
+
+.lumina-creature.is-munching .lumina-blush {
+  opacity: 1 !important;
+  transform: scale(1.8) !important;
+  background: #f43f5e !important;
+  box-shadow: 0 0 7px #f43f5e !important;
+}
+
+.lumina-creature.is-munching .lumina-eye {
+  animation: none !important;
+  height: 2px !important;
+  border-radius: 999px 999px 0 0 !important;
+  transform: translateY(-0.5px) !important;
+}
+
+.lumina-flying-token {
+  position: absolute;
+  font-size: 0.95rem;
+  line-height: 1;
+  pointer-events: none;
+  user-select: none;
+  z-index: 25;
+  will-change: transform, opacity;
+  animation: lumina-token-flight 0.46s cubic-bezier(0.22, 0.9, 0.38, 1) forwards;
+  filter: drop-shadow(0 0 6px var(--lumina-sparkle));
+}
+
+@keyframes lumina-token-flight {
+  0% {
+    transform: translate(var(--token-start-x, 40px), var(--token-start-y, -2px)) scale(1.3) rotate(0deg);
+    opacity: 1;
+  }
+  50% {
+    transform: translate(calc(var(--token-start-x, 40px) * 0.4), -12px) scale(1.15) rotate(160deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(0px, 0px) scale(0.2) rotate(360deg);
+    opacity: 0;
+  }
+}
+
+/* Lumina: Burbuja de Diálogo y Consejos Inteligentes (Speech Bubble Flotante) */
+.lumina-speech-bubble {
+  position: absolute;
+  top: calc(100% + 12px);
+  bottom: auto;
+  left: 50%;
+  transform: translateX(calc(-50% + var(--lumina-bubble-shift, 0px))) translateY(-6px) scale(0.96);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  z-index: 1000;
+  max-width: min(290px, calc(100vw - 24px));
+  width: max-content;
+  min-width: 190px;
+  padding: 0.6rem 0.9rem;
+  font-size: 0.77rem;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  border-radius: 12px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.12), 0 0 18px rgba(56, 189, 248, 0.2);
+  transition: opacity 0.24s cubic-bezier(0.16, 1, 0.3, 1),
+              transform 0.24s cubic-bezier(0.16, 1, 0.3, 1),
+              visibility 0.24s ease;
+  will-change: transform, opacity;
+  text-align: left;
+  user-select: none;
+}
+
+[data-theme="dark"] .lumina-speech-bubble {
+  background: rgba(15, 23, 42, 0.92);
+  color: #f1f5f9;
+  border-color: rgba(129, 140, 248, 0.45);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5), 0 0 20px rgba(129, 140, 248, 0.25);
+}
+
+.lumina-speech-bubble.is-visible {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateX(calc(-50% + var(--lumina-bubble-shift, 0px))) translateY(0) scale(1);
+}
+
+/* Flechita apuntando a la criatura */
+.lumina-speech-bubble::before {
+  content: "";
+  position: absolute;
+  bottom: 100%;
+  top: auto;
+  left: calc(50% - var(--lumina-bubble-shift, 0px));
+  transform: translateX(-50%);
+  border-width: 0 7px 7px 7px;
+  border-style: solid;
+  border-color: transparent transparent rgba(56, 189, 248, 0.45) transparent;
+}
+
+.lumina-speech-bubble::after {
+  content: "";
+  position: absolute;
+  bottom: 100%;
+  top: auto;
+  left: calc(50% - var(--lumina-bubble-shift, 0px));
+  transform: translateX(-50%);
+  border-width: 0 6px 6px 6px;
+  border-style: solid;
+  border-color: transparent transparent rgba(255, 255, 255, 0.92) transparent;
+}
+
+[data-theme="dark"] .lumina-speech-bubble::before {
+  border-color: transparent transparent rgba(129, 140, 248, 0.45) transparent;
+}
+
+[data-theme="dark"] .lumina-speech-bubble::after {
+  border-color: transparent transparent rgba(15, 23, 42, 0.92) transparent;
+}
+
+.lumina-speech-text {
+  display: block;
+}
+
+/* Acción del consejo ("Actualizar ahora", "Reintentar…") */
+.lumina-speech-action {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 0.45rem;
+  padding: 0.22rem 0.65rem;
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text, inherit);
+  background: transparent;
+  border: 1px solid var(--lumina-sparkle);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.lumina-speech-action[hidden] {
+  display: none;
+}
+
+.lumina-speech-action:hover {
+  background: var(--lumina-halo);
+}
+
+.lumina-speech-action:focus-visible {
+  outline: 2px solid var(--lumina-sparkle);
+  outline-offset: 2px;
+}
+
+/* La criatura es el botón (role="button"); 💡/✨/🔊 van aparte */
+.lumina-creature-wrap {
+  outline: none;
+  border-radius: 50%;
+}
+
+.lumina-creature-wrap:focus-visible {
+  outline: 2px solid var(--lumina-sparkle);
+  outline-offset: 2px;
+}
+
+/* Holgada pero gastándose más rápido que su ventana */
+.lumina-companion[data-pace="fast"]:not([data-quota="critical"]):not([data-quota="low"]):not([data-quota="error"]) .lumina-vibe {
+  color: var(--warn, #f59e0b);
+}
+
+@media (max-width: 640px) {
+  .lumina-speech-bubble {
+    min-width: 170px;
+  }
+}
+
+/* Reacción Expresiva al Cambio de Tema */
+.lumina-companion.is-theme-flash-dark {
+  border-color: #818cf8 !important;
+  box-shadow: 0 0 24px rgba(129, 140, 248, 0.7), 0 0 40px rgba(168, 85, 247, 0.5) !important;
+}
+
+.lumina-companion.is-theme-flash-light {
+  border-color: #f59e0b !important;
+  box-shadow: 0 0 24px rgba(245, 158, 11, 0.7), 0 0 40px rgba(251, 191, 36, 0.5) !important;
+}
+
+@media (max-width: 580px) {
+  .lumina-caption {
+    display: none;
+  }
+  .lumina-companion {
+    padding: 0.35rem 0.5rem;
+  }
 }
 
 .meta-line {
@@ -464,6 +1913,7 @@ code {
   border: 1px solid var(--border);
   border-radius: 12px;
   padding: 1.25rem;
+  box-shadow: var(--card-shadow);
   display: flex;
   flex-direction: column;
   gap: 1rem;
@@ -934,7 +2384,1202 @@ summary:focus-visible,
     animation-duration: 1.5s;
   }
 
+  .ai-quantum-core,
+  .core-nucleus,
+  .core-ring,
+  .core-node,
+  .lumina-companion,
+  .lumina-creature,
+  .lumina-creature.is-jumping,
+  .lumina-creature.is-flipping,
+  .lumina-halo,
+  .lumina-antenna,
+  .antenna-bulb,
+  .antenna-spark-core,
+  .lumina-wing,
+  .lumina-visor,
+  .lumina-eye,
+  .lumina-blush,
+  .lumina-mouth,
+  .lumina-shadow,
+  .lumina-burst-star,
+  .lumina-zzz,
+  .lumina-flying-token,
+  .lumina-speech-bubble,
+  .acc-crown-svg,
+  .acc-glasses-svg,
+  .acc-cap-svg,
+  .acc-bow-svg,
+  .sparkle,
   .auto-progress-fill {
     animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
+/* =========================================================================
+   Dashboard v2.0: ritmo/pace, chips y Claude Stats
+   ========================================================================= */
+
+/* Marcador de ritmo / pace sobre las barras de progreso */
+.progress-wrap {
+  position: relative;
+  width: 100%;
+}
+
+.progress-pace-marker {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--pace-marker);
+  border-radius: 2px;
+  opacity: 0.65;
+  pointer-events: auto;
+  z-index: 2;
+  box-shadow: 0 0 0 1px var(--surface);
+}
+
+.limit-reset-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.35rem 0.65rem;
+}
+
+.limit-elapsed-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.limit-elapsed-pill {
+  font-size: 0.71rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.06rem 0.48rem;
+}
+
+.pace-tag {
+  font-size: 0.7rem;
+  font-weight: 500;
+  padding: 0.06rem 0.46rem;
+  border-radius: 999px;
+}
+
+.pace-tag.pace-behind {
+  color: var(--warn);
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.3);
+}
+
+.pace-tag.pace-ahead {
+  color: var(--ok);
+  background: var(--badge-ok-bg);
+  border: 1px solid var(--badge-ok-border);
+}
+
+/* Chips de modelos en Antigravity */
+.models-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.25rem;
+}
+
+.model-chip {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.12rem 0.46rem;
+  line-height: 1.3;
+}
+
+/* Tira de métricas de sesión (Claude y tokens de conversación Antigravity) */
+.session-metrics-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.55rem;
+  padding-top: 0.85rem;
+  margin-top: 0.85rem;
+  border-top: 1px solid var(--border);
+}
+
+.session-metrics-strip.cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@media (max-width: 560px) {
+  .session-metrics-strip,
+  .session-metrics-strip.cols-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.session-metric {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.48rem 0.6rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+  min-width: 0;
+}
+
+.session-metric-label {
+  font-size: 0.68rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-faint);
+}
+
+.session-metric-value {
+  font-size: 0.82rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.contrib-header {
+  font-size: 0.74rem;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.contrib-note {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.quota-note-text {
+  margin: 0;
+  font-size: 0.77rem;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.disclosure-subtle {
+  margin-top: 0.85rem;
+}
+
+/* Panel dedicado de Actividad y Estadísticas (/stats) */
+.stats-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1.25rem;
+  margin-top: 1.25rem;
+  box-shadow: var(--card-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+  transition: background-color 0.18s ease, border-color 0.18s ease;
+}
+
+.stats-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.65rem 1rem;
+}
+
+.stats-title-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.stats-title-group h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.stats-subtitle {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.stats-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.stats-pill {
+  font-size: 0.74rem;
+  font-weight: 500;
+  padding: 0.16rem 0.58rem;
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+}
+
+.stats-pill-accent {
+  color: var(--claude-dot);
+  background: rgba(245, 158, 11, 0.1);
+  border-color: rgba(245, 158, 11, 0.28);
+}
+
+.stats-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+}
+
+/* Heatmap de actividad */
+.heatmap-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.heatmap-scroll {
+  overflow-x: auto;
+  padding-bottom: 0.25rem;
+}
+
+.heatmap-layout {
+  display: inline-grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto;
+  gap: 0.35rem 0.55rem;
+  align-items: start;
+}
+
+.heatmap-months {
+  grid-column: 2;
+  grid-row: 1;
+  display: grid;
+  grid-template-columns: repeat(var(--hm-cols, 52), 12px);
+  gap: 3px;
+  font-size: 0.68rem;
+  color: var(--text-faint);
+  height: 14px;
+  align-items: end;
+}
+
+.heatmap-month-label {
+  grid-row: 1;
+  white-space: nowrap;
+  line-height: 1;
+}
+
+.heatmap-days {
+  grid-column: 1;
+  grid-row: 2;
+  display: grid;
+  grid-template-rows: repeat(7, 12px);
+  gap: 3px;
+  font-size: 0.67rem;
+  color: var(--text-faint);
+  padding-right: 0.2rem;
+}
+
+.heatmap-day-label {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  height: 12px;
+  line-height: 1;
+}
+
+.heatmap-grid {
+  grid-column: 2;
+  grid-row: 2;
+  display: grid;
+  grid-template-columns: repeat(var(--hm-cols, 52), 12px);
+  grid-template-rows: repeat(7, 12px);
+  gap: 3px;
+}
+
+.heatmap-cell {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: var(--heat-0);
+  transition: transform 0.12s ease;
+}
+
+.heatmap-cell:hover {
+  transform: scale(1.22);
+}
+
+.heatmap-cell[data-empty="1"] {
+  background: transparent;
+  pointer-events: none;
+}
+
+.heatmap-cell[data-level="0"] { background: var(--heat-0); }
+.heatmap-cell[data-level="1"] { background: var(--heat-1); }
+.heatmap-cell[data-level="2"] { background: var(--heat-2); }
+.heatmap-cell[data-level="3"] { background: var(--heat-3); }
+.heatmap-cell[data-level="4"] { background: var(--heat-4); }
+
+.heatmap-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.heatmap-caption {
+  font-size: 0.74rem;
+  color: var(--text-faint);
+}
+
+.heatmap-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  font-size: 0.71rem;
+  color: var(--text-faint);
+}
+
+.heatmap-legend .heatmap-cell {
+  cursor: default;
+}
+
+.heatmap-legend .heatmap-cell:hover {
+  transform: none;
+}
+
+/* Grid de KPIs de Stats */
+.stats-kpis-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+@media (max-width: 820px) {
+  .stats-kpis-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 480px) {
+  .stats-kpis-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.stats-metric-card {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0.75rem 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.stats-metric-label {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+
+.stats-metric-val {
+  font-size: 1.15rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.stats-metric-sub {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+/* Barra proporcional de tokens */
+.token-mix-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.85rem 0.95rem;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.token-mix-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.78rem;
+}
+
+.token-mix-title {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.token-cache-ratio {
+  font-size: 0.74rem;
+  color: var(--ok);
+  font-weight: 500;
+}
+
+.token-mix-bar {
+  height: 10px;
+  width: 100%;
+  border-radius: 999px;
+  overflow: hidden;
+  display: flex;
+  gap: 1px;
+  background: var(--border);
+}
+
+.token-mix-seg {
+  height: 100%;
+  min-width: 3px;
+}
+
+.seg-input { background: var(--tok-input); }
+.seg-output { background: var(--tok-output); }
+.seg-cache-read { background: var(--tok-cache-read); }
+.seg-cache-write { background: var(--tok-cache-write); }
+
+.token-mix-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 1.15rem;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.token-mix-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.token-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.stats-fun-fact {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.68rem 0.9rem;
+  border-radius: 9px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+/* ==========================================================================
+   v3 · Tendencia de cuotas (static/trends.js)
+   Ranuras categóricas 1–3 validadas (validate_palette, all-pairs) en claro
+   sobre #ffffff y en oscuro sobre #111113. En claro, 2 y 3 quedan bajo 3:1:
+   por eso hay leyenda con valores y tabla de datos.
+   ========================================================================== */
+:root,
+[data-theme="light"] {
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-3: #00b894;
+  --series-4: #f2a600;
+  --series-5: #ee7fac;
+  --series-6: #008a17;
+  --series-7: #6a4ce2;
+  --series-8: #ec4647;
+  --chart-grid: #ececef;
+  --chart-crosshair: #71717a;
+}
+
+[data-theme="dark"] {
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a888;
+  --series-4: #d28e05;
+  --series-5: #e24d8b;
+  --series-6: #0aac23;
+  --series-7: #9887ef;
+  --series-8: #eb6263;
+  --chart-grid: #232326;
+  --chart-crosshair: #8a8a93;
+}
+
+.segmented {
+  display: inline-flex;
+  padding: 2px;
+  gap: 2px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-subtle);
+}
+
+.segmented button {
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 500;
+  padding: 0.26rem 0.7rem;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.segmented button:hover {
+  color: var(--text);
+}
+
+.segmented button[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 0 0 1px var(--border-strong);
+}
+
+.segmented button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.trend-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.trend-charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 1rem 1.5rem;
+}
+
+.trend-chart {
+  margin: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.trend-chart-title {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.trend-legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1rem;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+.trend-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.trend-legend-val {
+  color: var(--text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.trend-swatch {
+  width: 22px;
+  height: 12px;
+  flex: none;
+  overflow: visible;
+}
+
+.trend-plot {
+  position: relative;
+}
+
+.trend-plot > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.trend-grid {
+  stroke: var(--chart-grid);
+  stroke-width: 1;
+}
+
+.trend-axis {
+  fill: var(--text-faint);
+  font-size: 11px;
+  font-family: var(--sans);
+  font-variant-numeric: tabular-nums;
+}
+
+.trend-line {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+/* Anillo del color de la superficie: legibles al cruzarse o solaparse */
+.trend-marker {
+  stroke: var(--surface);
+  stroke-width: 2;
+  paint-order: stroke;
+}
+
+.trend-line.s1 { stroke: var(--series-1); }
+.trend-line.s2 { stroke: var(--series-2); }
+.trend-line.s3 { stroke: var(--series-3); }
+.trend-line.s4 { stroke: var(--series-4); }
+.trend-line.s5 { stroke: var(--series-5); }
+.trend-line.s6 { stroke: var(--series-6); }
+.trend-line.s7 { stroke: var(--series-7); }
+.trend-line.s8 { stroke: var(--series-8); }
+.trend-marker.s1 { fill: var(--series-1); }
+.trend-marker.s2 { fill: var(--series-2); }
+.trend-marker.s3 { fill: var(--series-3); }
+.trend-marker.s4 { fill: var(--series-4); }
+.trend-marker.s5 { fill: var(--series-5); }
+.trend-marker.s6 { fill: var(--series-6); }
+.trend-marker.s7 { fill: var(--series-7); }
+.trend-marker.s8 { fill: var(--series-8); }
+
+.trend-crosshair {
+  stroke: var(--chart-crosshair);
+  stroke-width: 1;
+  pointer-events: none;
+}
+
+.trend-crosshair.hidden {
+  display: none;
+}
+
+.trend-hit {
+  fill: transparent;
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+
+.trend-tooltip {
+  position: absolute;
+  z-index: 5;
+  min-width: 180px;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.trend-tooltip.hidden {
+  display: none;
+}
+
+.trend-tip-time {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.trend-tip-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.trend-tip-row strong {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.trend-table-wrap {
+  max-height: 320px;
+  overflow: auto;
+}
+
+.trend-table th[scope="row"] {
+  white-space: nowrap;
+  color: var(--text);
+  font-weight: 400;
+}
+
+.trend-note {
+  margin: 0.4rem 0 0;
+  font-size: 0.72rem;
+  color: var(--text-faint);
+}
+
+/* Tablas "% del uso" de Claude Code (Skills, herramientas…) */
+.usage-share {
+  margin-top: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.76rem;
+}
+
+.usage-share-title {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.usage-share-title span {
+  font-weight: 400;
+  color: var(--text-faint);
+}
+
+.usage-share-row {
+  display: grid;
+  grid-template-columns: minmax(90px, 1fr) 2fr auto;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--text-muted);
+}
+
+.usage-share-row code {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.usage-share-track {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  overflow: hidden;
+}
+
+.usage-share-fill {
+  display: block;
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+  background: var(--series-2);
+}
+
+/* ==========================================================================
+   v3 · Resumen compacto desplegable al pie del dashboard
+   ========================================================================== */
+.overview-strip {
+  display: block;
+  margin-top: 1.25rem;
+  margin-bottom: 0;
+}
+
+.overview-disclosure {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--card-shadow);
+  transition: background-color 0.18s ease, border-color 0.18s ease;
+}
+
+.overview-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding: 0.72rem 1rem;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+
+.overview-summary::-webkit-details-marker {
+  display: none;
+}
+
+.overview-summary-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-shrink: 0;
+}
+
+.overview-summary::after {
+  content: "+";
+  content: "+" / "";
+  font-size: 0.95rem;
+  color: var(--text-faint);
+  font-weight: 400;
+  margin-left: 0.15rem;
+}
+
+.overview-disclosure[open] .overview-summary::after {
+  content: "−";
+  content: "−" / "";
+}
+
+.overview-summary:hover .overview-title {
+  color: var(--text);
+}
+
+.overview-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 0.55rem;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  min-width: 0;
+  flex: 1;
+}
+
+.overview-title {
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+  margin-right: 0.15rem;
+}
+
+.overview-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.28rem;
+  white-space: nowrap;
+}
+
+.overview-item-label {
+  color: var(--text-muted);
+}
+
+.overview-item-val {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.overview-item-val.tone-ok { color: var(--ok); }
+.overview-item-val.tone-warn { color: var(--warn); }
+.overview-item-val.tone-danger { color: var(--danger); }
+
+.overview-item-note {
+  font-size: 0.75rem;
+  color: var(--text-faint);
+}
+
+.overview-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+  padding: 0.9rem 1rem 1rem;
+  border-top: 1px solid var(--border);
+}
+
+@media (max-width: 900px) {
+  .overview-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .overview-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.kpi-card {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0.78rem 0.92rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+  transition: background-color 0.18s ease, border-color 0.18s ease;
+}
+
+.kpi-label {
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.055em;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.kpi-value {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.5rem;
+  font-size: 1.18rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+  min-width: 0;
+}
+
+/* De dónde sale el valor: "Claude Code", "Antigravity · Gemini"… */
+.kpi-note {
+  font-size: 0.74rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.kpi-sub {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Marca de dato viejo o de captura fallida */
+.kpi-flag {
+  flex: none;
+  font-size: 0.64rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--text-faint);
+  background: var(--surface-subtle);
+  white-space: nowrap;
+}
+
+.kpi-flag-error {
+  color: var(--danger);
+  background: var(--badge-err-bg);
+  border-color: var(--badge-err-border);
+}
+
+/* ---- Barra del límite más ajustado (antes «Próximo reinicio») ---- */
+.next-reset-bar[data-level="warn"] {
+  border-color: rgba(245, 158, 11, 0.4);
+}
+
+.next-reset-bar[data-level="low"] {
+  border-color: rgba(239, 68, 68, 0.45);
+  background: color-mix(in srgb, var(--surface) 94%, var(--bar-danger));
+}
+
+.next-reset-bar[data-level="critical"] {
+  border-color: var(--bar-danger);
+  background: color-mix(in srgb, var(--surface) 88%, var(--bar-danger));
+  box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.25), 0 4px 18px rgba(239, 68, 68, 0.12);
+}
+
+.next-reset-bar[data-level="critical"] .next-reset-tag,
+.next-reset-bar[data-level="low"] .next-reset-tag {
+  color: var(--danger);
+}
+
+.next-reset-bar[data-level="expired"] {
+  border-color: rgba(245, 158, 11, 0.4);
+}
+
+.focus-alert-icon {
+  color: var(--danger);
+  font-size: 0.95rem;
+  line-height: 1;
+}
+
+.focus-pct {
+  font-weight: 700;
+  font-size: 0.95rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.focus-recovery {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.45rem;
+  font-size: 0.84rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.focus-recovery strong {
+  font-weight: 600;
+}
+
+/* Botón solo icono de la barra: el spinner sustituye al icono mientras actualiza */
+.btn-icon-only {
+  width: 30px;
+  padding: 0;
+  justify-content: center;
+}
+
+.btn-icon-only .spinner:not(.hidden) + .refresh-icon {
+  display: none;
+}
+
+/* ---- Modelos plegados (Antigravity con muchos modelos) ---- */
+.models-disclosure {
+  margin-top: 0.25rem;
+}
+
+.models-disclosure > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  cursor: pointer;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.12rem 0.46rem;
+  background: var(--surface-subtle);
+}
+
+.models-disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+
+.models-disclosure > summary::after {
+  content: "▾";
+  font-size: 0.7rem;
+  transition: transform 0.15s ease;
+}
+
+.models-disclosure[open] > summary::after {
+  transform: rotate(180deg);
+}
+
+.models-disclosure > summary:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.models-disclosure .models-chips {
+  margin-top: 0.4rem;
+}
+
+/* ---- Preferencias de este navegador (modal) ---- */
+.modal-prefs {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.6rem 0.75rem 0.7rem;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.modal-prefs legend {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text);
+  padding: 0 0.3rem;
+}
+
+.modal-prefs-hint {
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.modal-form label.check-row {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.modal-form label.check-row input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--accent);
+}
+
+.modal-prefs-status {
+  margin: 0;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+/* ---- Lumina: oculta desde Configurar, y estado de cuota crítica ---- */
+[data-lumina="off"] .lumina-companion {
+  display: none !important;
+}
+
+.lumina-companion[data-quota="critical"] {
+  border-color: rgba(239, 68, 68, 0.75);
+  box-shadow: 0 4px 14px var(--lumina-shadow), 0 0 22px var(--lumina-quota-error-halo);
+  animation: lumina-critical-pulse 2.4s ease-in-out infinite;
+}
+
+.lumina-companion[data-quota="critical"] .lumina-halo {
+  background: radial-gradient(circle, var(--lumina-quota-error-halo) 0%, rgba(239, 68, 68, 0.2) 45%, transparent 74%);
+}
+
+.lumina-companion[data-quota="critical"] .antenna-bulb {
+  background: radial-gradient(circle at 35% 35%, #ffffff 0%, #fca5a5 55%, var(--lumina-quota-error-spark) 100%);
+  box-shadow: 0 0 8px var(--lumina-quota-error-spark), 0 0 14px rgba(239, 68, 68, 0.6);
+}
+
+.lumina-companion[data-quota="critical"] .lumina-vibe {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+@keyframes lumina-critical-pulse {
+  0%, 100% { box-shadow: 0 4px 14px var(--lumina-shadow), 0 0 14px var(--lumina-quota-error-halo); }
+  50% { box-shadow: 0 4px 14px var(--lumina-shadow), 0 0 26px var(--lumina-quota-error-halo); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lumina-companion[data-quota="critical"] {
+    animation: none;
   }
 }

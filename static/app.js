@@ -2,6 +2,7 @@
   "use strict";
 
   const THEME_KEY = "dashboard-theme";
+  const OVERVIEW_OPEN_KEY = "dashboard-overview-open";
   const EMPTY_RAW = "Sin captura todavía.";
 
   const state = {
@@ -14,6 +15,7 @@
     allPending: 0, // actualizaciones generales en curso iniciadas por esta pestaña
     pollTimer: null,
     requestError: { antigravity: null, claude: null },
+    trendPoints: [],
   };
 
   const el = (id) => document.getElementById(id);
@@ -84,7 +86,7 @@
     return document.documentElement.dataset.theme === "dark" ? "dark" : "light";
   }
 
-  function applyTheme(theme, persist = false) {
+  function applyTheme(theme, persist = false, isInteractive = false) {
     const normalized = theme === "dark" ? "dark" : "light";
     document.documentElement.dataset.theme = normalized;
     if (persist) {
@@ -100,6 +102,9 @@
       const action = normalized === "dark" ? "Cambiar a modo claro" : "Cambiar a modo oscuro";
       btn.setAttribute("aria-label", action);
       btn.title = action;
+    }
+    if (isInteractive && luminaController && typeof luminaController.onThemeChanged === "function") {
+      luminaController.onThemeChanged(normalized);
     }
   }
 
@@ -130,19 +135,45 @@
     box.classList.toggle("hidden", !msg);
   }
 
+  // Umbrales de % disponible compartidos por barras, foco, notificación y
+  // Lumina: cambiar aquí cambia todo el panel a la vez.
+  //   < critical: crítica · < low: baja · >= healthy: holgada
+  const QUOTA_LEVELS = Object.freeze({ critical: 10, low: 20, healthy: 50 });
+
   function toneClass(remainingPct) {
     if (remainingPct === null || remainingPct === undefined || Number.isNaN(remainingPct)) {
       return "muted";
     }
-    if (remainingPct >= 50) return "ok";
-    if (remainingPct >= 20) return "warn";
+    if (remainingPct >= QUOTA_LEVELS.healthy) return "ok";
+    if (remainingPct >= QUOTA_LEVELS.low) return "warn";
     return "danger";
+  }
+
+  // Por debajo de este % disponible la cuota se considera crítica: aviso
+  // destacado, título de la pestaña, favicon, Lumina y notificación opcional.
+  const CRITICAL_PCT = QUOTA_LEVELS.critical;
+
+  // % disponible de un límite (o null si la captura no lo trae)
+  function limitRemaining(lim) {
+    if (typeof lim?.remaining_pct === "number" && Number.isFinite(lim.remaining_pct)) {
+      return lim.remaining_pct;
+    }
+    if (typeof lim?.used_pct === "number" && Number.isFinite(lim.used_pct)) {
+      return Math.max(0, 100 - lim.used_pct);
+    }
+    return null;
+  }
+
+  // Sin consumo en la ventana: su reinicio no devuelve nada, no merece foco
+  function isUnconsumed(lim) {
+    const rem = limitRemaining(lim);
+    return rem !== null && rem >= 99.95;
   }
 
   function formatPct(val) {
     if (val === null || val === undefined || Number.isNaN(Number(val))) return "—";
-    const num = Number(val);
-    return Number.isInteger(num) ? `${num}%` : `${num.toFixed(2).replace(/\.?0+$/, "")}%`;
+    const num = Math.round(Number(val) * 10) / 10;
+    return `${String(num).replace(".", ",")}%`;
   }
 
   function formatTime12h(d) {
@@ -359,6 +390,11 @@
     }
   }
 
+  // "Quota available": Antigravity no da hora de reinicio porque la ventana no
+  // está corriendo (Claude sí la da aunque marque 0 %). No se afirma "sin
+  // consumo": el % usado ya se ve junto a la barra.
+  const AVAILABLE_TEXT = "Sin reinicio pendiente";
+
   function parseResetInfo(rawText, capturedAtIso, nowDate = new Date()) {
     const text = String(rawText || "").trim();
     if (!text) {
@@ -369,16 +405,18 @@
         remMinutes: null,
         targetDate: null,
         targetLabel: null,
+        elapsedText: null,
       };
     }
     if (/^quota\s+available$/i.test(text)) {
       return {
         kind: "available",
-        text: "Cuota disponible",
+        text: AVAILABLE_TEXT,
         remMs: null,
         remMinutes: null,
         targetDate: null,
         targetLabel: null,
+        elapsedText: null,
       };
     }
 
@@ -427,6 +465,7 @@
           remMinutes: 0,
           targetDate,
           targetLabel,
+          elapsedText: null,
         };
       }
       return {
@@ -438,13 +477,19 @@
         remMinutes,
         targetDate,
         targetLabel,
+        elapsedText: null,
       };
     }
 
+    // Separar posible sufijo de ventana transcurrida ("· 1h 10m of 5h" / "· day 3 of 7")
+    const dotIdx = text.indexOf("·");
+    const baseText = dotIdx !== -1 ? text.slice(0, dotIdx).trim() : text;
+    const elapsedText = dotIdx !== -1 ? text.slice(dotIdx + 1).trim() || null : null;
+
     // 2. Fecha/hora absoluta: "Resets 3:50am (America/Guayaquil)" / "Resets Nov 26, 6pm (America/Guayaquil)"
-    const tzMatch = text.match(/\(([^)]+)\)\s*$/);
+    const tzMatch = baseText.match(/\(([^)]+)\)\s*$/);
     const timeZone = tzMatch ? safeTimeZone(tzMatch[1].trim()) : null;
-    const withoutTz = tzMatch ? text.slice(0, tzMatch.index).trim() : text;
+    const withoutTz = tzMatch ? baseText.slice(0, tzMatch.index).trim() : baseText;
 
     const absMatch = withoutTz.match(
       /^(?:resets|refreshes)\s+(?:([a-záéíóúñ]{3,9})\.?\s+(\d{1,2})(?:\s*,\s*|\s+at\s+|\s+)|([a-záéíóúñ]{3,9})\.?,?\s+(?:at\s+)?)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)$/i
@@ -522,6 +567,7 @@
           remMinutes: 0,
           targetDate: target,
           targetLabel,
+          elapsedText,
         };
       }
       return {
@@ -531,6 +577,7 @@
         remMinutes,
         targetDate: target,
         targetLabel,
+        elapsedText,
       };
     }
 
@@ -542,11 +589,71 @@
       remMinutes: null,
       targetDate: null,
       targetLabel: null,
+      elapsedText,
     };
   }
 
   function formatResetText(rawText, capturedAtIso, nowDate = new Date()) {
     return parseResetInfo(rawText, capturedAtIso, nowDate).text;
+  }
+
+  function formatElapsedLabel(elapsedText) {
+    const text = String(elapsedText || "").trim();
+    if (!text) return "";
+    const mDay = text.match(/^day\s+(\d+)\s+of\s+(\d+)$/i);
+    if (mDay) return `Día ${mDay[1]} de ${mDay[2]}`;
+    const mOf = text.match(/^(.+?)\s+of\s+(.+)$/i);
+    if (mOf) return `${mOf[1].trim()} de ${mOf[2].trim()}`;
+    return text;
+  }
+
+  function parseTokenCount(text) {
+    const raw = String(text || "").trim().replace(/,/g, "");
+    if (!raw) return null;
+    const m = raw.match(/^(\d+(?:\.\d+)?)\s*([kmb])?$/i);
+    if (!m) return null;
+    const num = Number(m[1]);
+    if (!Number.isFinite(num)) return null;
+    const suffix = (m[2] || "").toLowerCase();
+    const mult = suffix === "b" ? 1e9 : suffix === "m" ? 1e6 : suffix === "k" ? 1e3 : 1;
+    return num * mult;
+  }
+
+  function computePaceInfo(lim, resetInfo) {
+    if (!lim || typeof lim.remaining_pct !== "number" || !Number.isFinite(lim.remaining_pct)) {
+      return null;
+    }
+    if (resetInfo && (resetInfo.kind === "available" || resetInfo.kind === "expired")) {
+      return null;
+    }
+    let elapsedPct = null;
+    if (typeof lim.window_elapsed_pct === "number" && Number.isFinite(lim.window_elapsed_pct)) {
+      elapsedPct = Math.max(0, Math.min(100, lim.window_elapsed_pct));
+    } else if (resetInfo && resetInfo.kind === "countdown" && typeof resetInfo.remMs === "number") {
+      const windowMs = getLimitWindowMs(lim);
+      if (windowMs && windowMs > 0) {
+        elapsedPct =
+          Math.round(Math.max(0, Math.min(100, (1 - resetInfo.remMs / windowMs) * 100)) * 10) / 10;
+      }
+    }
+    if (elapsedPct === null) return null;
+
+    const expectedRemainingPct = Math.round((100 - elapsedPct) * 10) / 10;
+    const usedPct =
+      typeof lim.used_pct === "number" && Number.isFinite(lim.used_pct)
+        ? lim.used_pct
+        : 100 - lim.remaining_pct;
+    const diff = lim.remaining_pct - expectedRemainingPct;
+
+    let status = "on_track";
+    if (elapsedPct < 3 && usedPct < 3) {
+      status = "neutral";
+    } else if (diff <= -8) {
+      status = "behind";
+    } else if (diff >= 5) {
+      status = "ahead";
+    }
+    return { elapsedPct, expectedRemainingPct, status };
   }
 
   // Duración de la ventana del límite; null si no se conoce (p. ej. "Uso extra",
@@ -601,14 +708,17 @@
     for (const item of entries) {
       const info = parseResetInfo(item.lim.reset_text, item.capturedAt, nowDate);
       if (info.kind === "countdown" && info.remMs > 0) {
-        if (!best || info.remMs < best.remMs) {
-          // progressPct = parte de la ventana ya transcurrida (la barra se llena al acercarse el reinicio)
+        if (isUnconsumed(item.lim)) {
+          // Un límite al 100 % no gana nada al reiniciarse: no se anuncia
+          sawAvailable = true;
+        } else if (!best || info.remMs < best.remMs) {
+          // progressPct = porcentaje de tiempo restante (cuenta regresiva / reversa, igual que la barra de auto-refresco)
           const windowMs = getLimitWindowMs(item.lim);
           const progressPct =
             windowMs === null
               ? null
               : Math.round(
-                  Math.max(0, Math.min(100, ((windowMs - info.remMs) / windowMs) * 100)) * 10
+                  Math.max(0, Math.min(100, (info.remMs / windowMs) * 100)) * 10
                 ) / 10;
           best = {
             state: "upcoming",
@@ -658,85 +768,518 @@
     if (next.state === "expired" && next.providerKeys && next.providerKeys.length === 1) {
       return next.providerKeys[0];
     }
-    if (next.state === "upcoming" && next.providerKey) return next.providerKey;
+    if ((next.state === "upcoming" || next.state === "focus") && next.providerKey) {
+      return next.providerKey;
+    }
     return "all";
   }
 
-  function renderNextReset() {
+  // Límite que merece estar en la barra superior: el que tiene menos cuota
+  // disponible entre los que tienen consumo (a igualdad, el que se recupera
+  // antes). Antes se mostraba el reinicio más próximo aunque el límite
+  // estuviera al 100 %, y un 3 % semanal quedaba escondido en su tarjeta.
+  function computeQuotaFocus(snapshots, nowDate = new Date()) {
+    const next = computeNextReset(snapshots, nowDate);
+    // Un reinicio ya cumplido indica captura vieja: primero hay que actualizar
+    if (next.state === "expired") return next;
+
+    const candidates = collectLimitEntries(snapshots)
+      .filter((e) => !isUnconsumed(e.lim))
+      .map((e) => {
+        const info = parseResetInfo(e.lim.reset_text, e.snap.captured_at, nowDate);
+        return { e, info, rem: limitRemaining(e.lim) };
+      })
+      .sort((a, b) => {
+        if (a.rem !== b.rem) return a.rem - b.rem;
+        const ra = a.info.kind === "countdown" ? a.info.remMs : Infinity;
+        const rb = b.info.kind === "countdown" ? b.info.remMs : Infinity;
+        return ra - rb;
+      });
+
+    if (!candidates.length) {
+      return collectLimitEntries(snapshots).length ? { state: "available" } : { state: "none" };
+    }
+
+    const { e, info, rem } = candidates[0];
+    const tone = toneClass(rem);
+    const level = rem < CRITICAL_PCT ? "critical" : tone === "danger" ? "low" : tone === "warn" ? "warn" : "ok";
+    const pace = computePaceInfo(e.lim, info);
+    return {
+      state: "focus",
+      level,
+      tone,
+      providerKey: e.providerKey,
+      providerName: PROVIDER_NAMES[e.providerKey],
+      groupName: e.groupName,
+      limitLabel: standardizeLimitLabel(e.lim),
+      remainingPct: rem,
+      remMinutes: info.kind === "countdown" ? info.remMinutes : null,
+      durationText: info.kind === "countdown" ? formatDurationMinutes(info.remMinutes) : null,
+      targetLabel: info.kind === "countdown" ? info.targetLabel : null,
+      paceBehind: Boolean(pace && pace.status === "behind"),
+    };
+  }
+
+  const FOCUS_TAGS = {
+    critical: "Cuota crítica",
+    low: "Cuota baja",
+    warn: "Límite más usado",
+    ok: "Límite más usado",
+  };
+
+  // Nombre corto para el título de la pestaña y las notificaciones
+  function shortLimitName(focus) {
+    const prov = focus.providerKey === "claude" ? "Claude" : "Antigravity";
+    const group = focus.providerKey === "antigravity"
+      ? ` ${String(focus.groupName || "").replace(/^Modelos\s+/i, "")}`
+      : "";
+    const lim = String(focus.limitLabel || "")
+      .replace(/^Límite de 5 horas$/, "5 h")
+      .replace(/^Límite semanal/, "semanal");
+    return `${prov}${group} · ${lim}`;
+  }
+
+  const BASE_TITLE = "Uso de Tokens · /usage";
+
+  // Título de la pestaña: avisa de una cuota baja aunque el panel esté detrás
+  function computeDocumentTitle(focus) {
+    if (focus && focus.state === "focus" && (focus.level === "critical" || focus.level === "low")) {
+      const icon = focus.level === "critical" ? "⚠" : "▼";
+      return `${icon} ${formatPct(focus.remainingPct)} ${shortLimitName(focus)} — ${BASE_TITLE}`;
+    }
+    if (focus && focus.state === "expired") return `↻ Actualiza — ${BASE_TITLE}`;
+    return BASE_TITLE;
+  }
+
+  const FAVICON_COLORS = { ok: "#22c55e", warn: "#f59e0b", danger: "#ef4444", muted: "#71717a" };
+
+  // Favicon SVG con el % disponible del límite en foco, del color de su tono
+  function buildFaviconSvg(focus) {
+    let tone = "muted";
+    let label = "";
+    if (focus && focus.state === "focus") {
+      tone = focus.tone;
+      label = String(Math.max(0, Math.min(99, Math.floor(focus.remainingPct))));
+    } else if (focus && focus.state === "available") {
+      tone = "ok";
+    } else if (focus && focus.state === "expired") {
+      label = "↻";
+    }
+    const fill = FAVICON_COLORS[tone] || FAVICON_COLORS.muted;
+    const text = label
+      ? `<text x="16" y="21.5" text-anchor="middle" font-family="system-ui,sans-serif" font-size="${label.length > 1 ? 15 : 17}" font-weight="700" fill="#fff">${escapeHtml(label)}</text>`
+      : "";
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><circle cx="16" cy="16" r="15" fill="${fill}"/>${text}</svg>`;
+  }
+
+  function renderDocumentAlert(focus) {
+    const title = computeDocumentTitle(focus);
+    if (document.title !== title) document.title = title;
+    const href = `data:image/svg+xml,${encodeURIComponent(buildFaviconSvg(focus))}`;
+    let link = document.querySelector('link[rel="icon"]');
+    if (!link) {
+      link = document.createElement("link");
+      link.rel = "icon";
+      link.type = "image/svg+xml";
+      document.head.appendChild(link);
+    }
+    if (link.getAttribute("href") !== href) link.setAttribute("href", href);
+  }
+
+  // ---- Notificación opcional al cruzar el umbral crítico ----
+  const NOTIFY_PREF_KEY = "dashboard-notify-critical";
+  const NOTIFIED_KEY = "dashboard-notified-critical";
+  const LUMINA_PREF_KEY = "dashboard-lumina";
+  // Atajos de una letra de Lumina (A, F, C, M, ?): lumina.js lee la misma clave
+  const LUMINA_KEYS_PREF_KEY = "dashboard-lumina-keys";
+
+  function readPref(key) {
+    try {
+      return localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  }
+
+  function writePref(key, value) {
+    try {
+      localStorage.setItem(key, value);
+    } catch {
+      // localStorage bloqueado: la preferencia dura solo esta visita
+    }
+  }
+
+  // Pura: qué límites acaban de bajar del umbral (avisar) y cuáles ya no lo
+  // están (olvidar, para volver a avisar si caen otra vez).
+  function diffCriticalLimits(snapshots, alreadyNotified) {
+    const notified = new Set(alreadyNotified || []);
+    const current = new Map();
+    for (const e of collectLimitEntries(snapshots)) {
+      if (e.snap?.ok === false) continue;
+      const rem = limitRemaining(e.lim);
+      if (rem === null || rem >= CRITICAL_PCT) continue;
+      const key = `${e.providerKey}|${e.groupName}|${standardizeLimitLabel(e.lim)}`;
+      current.set(key, {
+        key,
+        text: `${shortLimitName({
+          providerKey: e.providerKey,
+          groupName: e.groupName,
+          limitLabel: standardizeLimitLabel(e.lim),
+        })}: ${formatPct(rem)} disponible`,
+      });
+    }
+    // Un asistente sin captura válida (fallida o ausente) no trae límites: sus
+    // avisos se conservan para no repetirlos tras la siguiente captura buena.
+    const unknown = new Set(
+      ["antigravity", "claude"].filter((p) => !snapshots?.[p] || snapshots[p].ok === false)
+    );
+    const fresh = [...current.values()].filter((c) => !notified.has(c.key));
+    const keep = [...notified].filter((k) => current.has(k) || unknown.has(k.split("|")[0]));
+    return { fresh, notified: [...new Set([...keep, ...current.keys()])] };
+  }
+
+  function maybeNotifyCritical() {
+    if (typeof Notification === "undefined") return;
+    // Solo capturas reales: sin datos aún no hay nada que comparar
+    if (!state.snapshots.antigravity && !state.snapshots.claude) return;
+    let saved = [];
+    try {
+      saved = JSON.parse(readPref(NOTIFIED_KEY) || "[]");
+    } catch {
+      saved = [];
+    }
+    const { fresh, notified } = diffCriticalLimits(state.snapshots, Array.isArray(saved) ? saved : []);
+    const serialized = JSON.stringify(notified);
+    if (serialized !== JSON.stringify(saved)) writePref(NOTIFIED_KEY, serialized);
+    if (!fresh.length || readPref(NOTIFY_PREF_KEY) !== "1" || Notification.permission !== "granted") {
+      return;
+    }
+    try {
+      new Notification("Cuota crítica", {
+        body: fresh.map((f) => f.text).join("\n"),
+        tag: "dashboard-quota-critical",
+      });
+    } catch {
+      // Algunos navegadores solo permiten notificaciones desde un service worker
+    }
+  }
+
+  // ---- Lumina: estado y consejos (puros, probados desde Node) ----
+
+  // Nivel de un % disponible con los umbrales compartidos del panel
+  function quotaLevel(rem) {
+    if (rem === null || rem === undefined || !Number.isFinite(rem)) return null;
+    if (rem < QUOTA_LEVELS.critical) return "critical";
+    if (rem < QUOTA_LEVELS.low) return "low";
+    if (rem >= QUOTA_LEVELS.healthy) return "healthy";
+    return "steady";
+  }
+
+  // Una "bolsa" de cuota es un asistente + grupo de modelos: en Antigravity
+  // cada grupo (Gemini, Claude y GPT…) tiene su propia cuota, así que Gemini
+  // agotado no significa que Antigravity entero lo esté. Cada bolsa se resume
+  // con su límite más bajo; capturas fallidas no cuentan. Orden: más baja primero.
+  function collectQuotaPools(snapshots) {
+    const pools = new Map();
+    for (const e of collectLimitEntries(snapshots)) {
+      if (e.snap?.ok === false) continue;
+      const rem = limitRemaining(e.lim);
+      if (rem === null) continue;
+      const key = `${e.providerKey}|${e.groupName}`;
+      const prev = pools.get(key);
+      if (!prev || rem < prev.rem) {
+        pools.set(key, {
+          key,
+          providerKey: e.providerKey,
+          groupName: e.groupName,
+          where: e.where,
+          rem,
+          lim: e.lim,
+          snap: e.snap,
+        });
+      }
+    }
+    return [...pools.values()].sort((a, b) => a.rem - b.rem);
+  }
+
+  // "· se recupera en 23h 57m" si el reinicio del límite es conocido
+  function poolRecoveryText(pool, nowDate) {
+    const info = parseResetInfo(pool.lim.reset_text, pool.snap?.captured_at, nowDate);
+    return info.kind === "countdown" ? ` · se recupera en ${formatDurationMinutes(info.remMinutes)}` : "";
+  }
+
+  // Primer límite que va más rápido que su ventana (o null)
+  function findFastPace(snapshots, nowDate = new Date()) {
+    for (const e of collectLimitEntries(snapshots)) {
+      if (e.snap?.ok === false) continue;
+      const info = parseResetInfo(e.lim.reset_text, e.snap.captured_at, nowDate);
+      const pace = computePaceInfo(e.lim, info);
+      if (pace && pace.status === "behind") {
+        return { where: e.where, limitLabel: standardizeLimitLabel(e.lim), rem: limitRemaining(e.lim) };
+      }
+    }
+    return null;
+  }
+
+  function isSnapStale(snap, nowMs) {
+    if (!snap?.captured_at) return false;
+    const capTime = new Date(snap.captured_at).getTime();
+    return !Number.isNaN(capTime) && nowMs - capTime > 2 * 3600 * 1000;
+  }
+
+  // Estado resumido para el ánimo de Lumina, con los mismos datos que la barra
+  // de foco: level = "error" | "critical" | "low" | "steady" | "healthy" | null
+  function computeLuminaStatus(snapshots, nowDate = new Date()) {
+    const failed = ["antigravity", "claude"].filter((p) => snapshots?.[p]?.ok === false);
+    const pools = collectQuotaPools(snapshots);
+    const lowest = pools[0] || null;
+    const next = computeNextReset(snapshots, nowDate);
+    return {
+      level: failed.length ? "error" : quotaLevel(lowest ? lowest.rem : null),
+      failed,
+      minRemaining: lowest ? lowest.rem : null,
+      where: lowest ? lowest.where : null,
+      limitLabel: lowest ? standardizeLimitLabel(lowest.lim) : null,
+      expired: next.state === "expired",
+      fastPace: findFastPace(snapshots, nowDate),
+    };
+  }
+
+  // Consejo de Lumina: { text, action } donde action = { provider, label } es
+  // un atajo opcional (botón en la burbuja) para resolver lo que dice el texto.
+  function buildLuminaAdvice(snapshots, nowDate = new Date(), trendPoints = null) {
+    const agySnap = snapshots?.antigravity;
+    const claudeSnap = snapshots?.claude;
+    const refreshAll = { provider: "all", label: "Actualizar ahora" };
+
+    const pools = collectQuotaPools(snapshots);
+    if (!pools.length && !agySnap?.captured_at && !claudeSnap?.captured_at) {
+      return {
+        text: "Haz clic en 'Actualizar' para consultar tus cuotas en tiempo real.",
+        action: refreshAll,
+      };
+    }
+
+    // 0. Error explícito de captura
+    const agyFailed = agySnap?.ok === false;
+    const claudeFailed = claudeSnap?.ok === false;
+    if (agyFailed && claudeFailed) {
+      return {
+        text: "Falló la consulta de Antigravity y Claude Code. Revisa el error y pulsa 'Actualizar'.",
+        action: { provider: "all", label: "Reintentar ambos" },
+      };
+    }
+    if (agyFailed || claudeFailed) {
+      const key = agyFailed ? "antigravity" : "claude";
+      const prov = agyFailed ? "Antigravity" : "Claude Code";
+      return {
+        text: `La última captura de ${prov} falló. Revisa el error en su tarjeta y pulsa 'Actualizar'.`,
+        action: { provider: key, label: `Reintentar ${prov}` },
+      };
+    }
+
+    const nextReset = computeNextReset(snapshots, nowDate);
+    const nowMs = nowDate.getTime();
+
+    // 1. Capturas desactualizadas (reinicio ya cumplido o capturas con más de 2 horas)
+    if (nextReset.state === "expired" || isSnapStale(agySnap, nowMs) || isSnapStale(claudeSnap, nowMs)) {
+      return {
+        text: "Parece que algunas capturas ya se cumplieron. Haz clic en 'Actualizar' para tener datos frescos.",
+        action: refreshAll,
+      };
+    }
+
+    // 2. Reinicio inminente (< 60 min): aprovechar lo que queda antes de que se renueve
+    if (nextReset.state === "upcoming" && typeof nextReset.remMinutes === "number" && nextReset.remMinutes < 60) {
+      const where =
+        nextReset.providerKey === "claude"
+          ? "Claude Code"
+          : `Antigravity · ${String(nextReset.groupName || "").replace(/^Modelos\s+/i, "")}`;
+      return {
+        text: `Tu cuota de ${where} reinicia en ${nextReset.remMinutes} min. ¡Aprovecha para enviar ese prompt complejo!`,
+        action: null,
+      };
+    }
+
+    const lowest = pools[0] || null;
+
+    // 3. Una bolsa baja con alternativas holgadas (otro grupo u otro asistente)
+    if (lowest && lowest.rem < QUOTA_LEVELS.low) {
+      const tag = lowest.rem < QUOTA_LEVELS.critical ? "Cuota crítica" : "Cuota baja";
+      const head = `${tag} en ${lowest.where} · ${standardizeLimitLabel(lowest.lim)}: ${formatPct(lowest.rem)} disponible${poolRecoveryText(lowest, nowDate)}.`;
+      const alternatives = pools
+        .filter((p) => p.key !== lowest.key && p.rem >= QUOTA_LEVELS.healthy)
+        .sort((a, b) => b.rem - a.rem)
+        .slice(0, 2);
+      if (alternatives.length) {
+        const alts = alternatives.map((p) => `${p.where} (${formatPct(p.rem)})`).join(" o ");
+        return { text: `${head} Apóyate en ${alts} mientras se recupera.`, action: null };
+      }
+      // 4. Sin alternativas holgadas: dosificar
+      return { text: `${head} Dosifica los prompts largos hasta el reinicio.`, action: null };
+    }
+
+    // 4b. Ritmo de consumo acelerado (pace === "behind")
+    const fast = findFastPace(snapshots, nowDate);
+    if (fast) {
+      return {
+        text: `Vas más rápido que el ritmo de tu ${fast.limitLabel} en ${fast.where} (${formatPct(fast.rem)} disponible). Dosifica los prompts largos.`,
+        action: null,
+      };
+    }
+
+    // 4c. Caída rápida reciente en la tendencia de cuotas (últimos 90 min)
+    if (Array.isArray(trendPoints) && trendPoints.length > 0) {
+      const cutoffMs = nowMs - 90 * 60 * 1000;
+      const byKey = new Map();
+      for (const rec of trendPoints) {
+        const t = Date.parse(rec?.t);
+        if (!Number.isFinite(t) || t < cutoffMs || t > nowMs) continue;
+        for (const s of rec.series || []) {
+          if (typeof s?.remaining_pct !== "number" || !s?.key) continue;
+          if (!byKey.has(s.key)) {
+            byKey.set(s.key, { key: s.key, pts: [] });
+          }
+          byKey.get(s.key).pts.push({
+            t,
+            v: Math.max(0, Math.min(100, s.remaining_pct)),
+          });
+        }
+      }
+      let bestDrop = 0;
+      let bestProv = "";
+      for (const entry of byKey.values()) {
+        if (entry.pts.length < 2) continue;
+        entry.pts.sort((a, b) => a.t - b.t);
+        const first = entry.pts[0];
+        const last = entry.pts[entry.pts.length - 1];
+        const drop = Math.round(first.v - last.v);
+        if (drop >= 15 && last.v < 85 && drop > bestDrop) {
+          bestDrop = drop;
+          bestProv = entry.key.startsWith("claude:") ? "Claude Code" : "Antigravity";
+        }
+      }
+      if (bestDrop >= 15) {
+        return {
+          text: `Consumo acelerado reciente en ${bestProv} (−${bestDrop}% en los últimos 90 min). Considera alternar de asistente.`,
+          action: null,
+        };
+      }
+    }
+
+    // 5. Cuota holgada en todas las bolsas
+    if (lowest && lowest.rem >= QUOTA_LEVELS.healthy) {
+      const providers = new Set(pools.map((p) => p.providerKey));
+      const subject =
+        providers.size > 1
+          ? "Todas tus cuotas están holgadas"
+          : `${PROVIDER_NAMES[lowest.providerKey]} tiene cuota holgada`;
+      return {
+        text: `${subject} (mínimo ${formatPct(lowest.rem)}). Momento ideal para sesiones intensivas de código.`,
+        action: null,
+      };
+    }
+
+    // 6. Estado normal / equilibrado
+    if (lowest) {
+      return {
+        text: `Tus cuotas están en niveles equilibrados (la más baja: ${lowest.where}, ${formatPct(lowest.rem)}). ¡Buen momento para seguir programando!`,
+        action: null,
+      };
+    }
+    return { text: "Tus cuotas están en niveles equilibrados. ¡Buen momento para seguir programando!", action: null };
+  }
+
+  // Solo el texto del consejo (compatibilidad con quien no usa la acción)
+  function generateLuminaAdvice(snapshots, nowDate = new Date(), trendPoints = null) {
+    return buildLuminaAdvice(snapshots, nowDate, trendPoints).text;
+  }
+
+  function renderQuotaFocus() {
     const bar = el("next-reset-bar");
     const content = el("next-reset-content");
     const btn = el("btn-refresh-next");
     if (!bar || !content || !btn) return;
-    const next = computeNextReset(state.snapshots);
-    if (next.state === "none") {
+    const focus = computeQuotaFocus(state.snapshots);
+    renderDocumentAlert(focus);
+    if (focus.state === "none") {
       // Si el botón tenía el foco, no dejarlo dentro de un elemento oculto
       if (bar.contains(document.activeElement)) el("btn-refresh-all").focus();
       bar.classList.add("hidden");
+      delete bar.dataset.level;
       setHTML(content, "");
       return;
     }
     bar.classList.remove("hidden");
 
-    const target = nextResetRefreshTarget(next);
+    const target = nextResetRefreshTarget(focus);
     btn.dataset.provider = target;
     const label = target === "all" ? "Actualizar ambos asistentes" : `Actualizar ${PROVIDER_NAMES[target]}`;
     if (btn.title !== label) btn.title = label;
     if (btn.getAttribute("aria-label") !== label) btn.setAttribute("aria-label", label);
     setRefreshButtonBusy(btn, el("spinner-next"), isRefreshing(target));
 
-    if (next.state === "expired") {
+    const level = focus.state === "focus" ? focus.level : focus.state;
+    if (bar.dataset.level !== level) bar.dataset.level = level;
+
+    if (focus.state === "expired") {
       setHTML(
         content,
-        `<div class="next-reset-empty">${escapeHtml(next.providerName)} · ${escapeHtml(next.limitLabel)}: el reinicio ya se cumplió</div>`
+        `<div class="next-reset-empty">${escapeHtml(focus.providerName)} · ${escapeHtml(focus.limitLabel)}: el reinicio ya se cumplió · actualiza para ver la cuota nueva</div>`
       );
       return;
     }
-    if (next.state === "available") {
+    if (focus.state === "available") {
       setHTML(
         content,
-        `<div class="next-reset-empty">Sin reinicios pendientes · cuota completa disponible</div>`
+        `<div class="next-reset-empty">Sin consumo en ningún límite · cuota completa disponible</div>`
       );
       return;
     }
 
-    const dotClass = next.providerKey === "antigravity" ? "agy" : "claude";
-    const fillClass = next.providerKey === "antigravity" ? "bar-agy" : "bar-claude";
-    const timeSuffix = next.targetLabel
-      ? `<span class="next-reset-at">· ${escapeHtml(next.targetLabel)}</span>`
+    const dotClass = focus.providerKey === "antigravity" ? "agy" : "claude";
+    const urgent = focus.level === "critical" || focus.level === "low";
+    const timeHtml = focus.durationText
+      ? `<strong>Se recupera en ${escapeHtml(focus.durationText)}</strong>${
+          focus.targetLabel ? `<span class="next-reset-at">· ${escapeHtml(focus.targetLabel)}</span>` : ""
+        }`
+      : `<span class="next-reset-at">Sin hora de reinicio en la captura</span>`;
+    const paceHtml = focus.paceBehind
+      ? `<span class="pace-tag pace-behind" title="Has consumido más rápido que el ritmo lineal de la ventana">Ritmo alto</span>`
       : "";
+    const width = Math.max(0, Math.min(100, focus.remainingPct));
 
     setHTML(
       content,
       `
         <div class="next-reset-top">
           <div class="next-reset-meta">
-            <span class="next-reset-tag">Próximo reinicio</span>
+            ${urgent ? '<span class="focus-alert-icon" aria-hidden="true">⚠</span>' : ""}
+            <span class="next-reset-tag">${escapeHtml(FOCUS_TAGS[focus.level])}</span>
             <span class="provider-dot ${dotClass}" aria-hidden="true"></span>
-            <strong>${escapeHtml(next.providerName)}</strong>
+            <strong>${escapeHtml(focus.providerName)}</strong>
             <span class="summary-sep">·</span>
-            <span>${escapeHtml(next.groupName)}</span>
+            <span>${escapeHtml(focus.groupName)}</span>
             <span class="summary-sep">·</span>
-            <span class="next-reset-limit">${escapeHtml(next.limitLabel)}</span>
+            <span class="next-reset-limit">${escapeHtml(focus.limitLabel)}</span>
           </div>
           <div class="next-reset-time">
-            <strong>En ${escapeHtml(next.durationText)}</strong>
-            ${timeSuffix}
+            <span class="focus-pct tone-${focus.tone}">${formatPct(focus.remainingPct)} disponible</span>
+            ${paceHtml}
           </div>
         </div>
-        ${
-          next.progressPct === null
-            ? ""
-            : `<div class="progress-track" role="progressbar" aria-label="Ventana transcurrida hasta el reinicio"
-                aria-valuemin="0" aria-valuemax="100" aria-valuenow="${next.progressPct}"
-                aria-valuetext="${next.progressPct}% de la ventana transcurrida; faltan ${escapeHtml(next.durationText)}">
-                <div class="progress-fill ${fillClass}" style="width: ${next.progressPct}%"></div>
-              </div>`
-        }
+        <div class="progress-track" role="progressbar"
+          aria-label="${escapeHtml(`${focus.providerName}, ${focus.groupName}, ${focus.limitLabel}: cuota disponible`)}"
+          aria-valuemin="0" aria-valuemax="100" aria-valuenow="${width}"
+          aria-valuetext="${formatPct(width)} disponible${focus.durationText ? `; se recupera en ${escapeHtml(focus.durationText)}` : ""}">
+          <div class="progress-fill bar-${focus.tone}" style="width: ${width}%"></div>
+        </div>
+        <div class="focus-recovery">${timeHtml}</div>
       `
     );
   }
 
-  function renderProgressBar({ title, remainingPct, usedPct, resetText }) {
+  function renderProgressBar({ title, remainingPct, usedPct, resetText, paceInfo = null, elapsedLabel = "" }) {
     const tone = toneClass(remainingPct);
     const num = Number(remainingPct);
     const known = remainingPct !== null && remainingPct !== undefined && Number.isFinite(num);
@@ -744,6 +1287,18 @@
     const aria = known
       ? `aria-valuenow="${width}" aria-valuetext="${formatPct(width)} disponible"`
       : `aria-valuetext="Sin dato"`;
+    const markerHtml = paceInfo
+      ? `<span class="progress-pace-marker" style="left: ${paceInfo.expectedRemainingPct}%" title="Esperado disponible según tiempo transcurrido: ${formatPct(paceInfo.expectedRemainingPct)}"></span>`
+      : "";
+    const paceTagHtml =
+      paceInfo && paceInfo.status === "behind"
+        ? `<span class="pace-tag pace-behind" title="Has consumido más rápido que el ritmo lineal de la ventana">Ritmo alto</span>`
+        : "";
+    const elapsedPillHtml = elapsedLabel
+      ? `<span class="limit-elapsed-pill">${escapeHtml(elapsedLabel)}</span>`
+      : "";
+    const hasFooter = Boolean(resetText || elapsedPillHtml || paceTagHtml);
+
     return `
       <div class="limit-row">
         <div class="limit-top">
@@ -753,13 +1308,51 @@
             <span class="limit-used">(${formatPct(usedPct)} usado)</span>
           </span>
         </div>
-        <div class="progress-track" role="progressbar" aria-label="${escapeHtml(title)}: cuota disponible"
-          aria-valuemin="0" aria-valuemax="100" ${aria}>
-          <div class="progress-fill bar-${tone}" style="width: ${width}%"></div>
+        <div class="progress-wrap">
+          <div class="progress-track" role="progressbar" aria-label="${escapeHtml(title)}: cuota disponible"
+            aria-valuemin="0" aria-valuemax="100" ${aria}>
+            <div class="progress-fill bar-${tone}" style="width: ${width}%"></div>
+          </div>
+          ${markerHtml}
         </div>
-        ${resetText ? `<div class="limit-reset">${escapeHtml(resetText)}</div>` : ""}
+        ${
+          hasFooter
+            ? `<div class="limit-reset-row">
+                ${resetText ? `<div class="limit-reset">${escapeHtml(resetText)}</div>` : "<span></span>"}
+                ${
+                  elapsedPillHtml || paceTagHtml
+                    ? `<div class="limit-elapsed-meta">${elapsedPillHtml}${paceTagHtml}</div>`
+                    : ""
+                }
+              </div>`
+            : ""
+        }
       </div>
     `;
+  }
+
+  // 11.27 -> "11 s"; nunca "0 s" para una captura que sí tardó algo
+  function formatElapsedSeconds(value) {
+    const n = Number(value);
+    if (!Number.isFinite(n) || n < 0) return "—";
+    return `${Math.max(1, Math.round(n))} s`;
+  }
+
+  // "710 lines added, 12 lines removed" -> "+710 / −12" (cabe en la tarjeta)
+  function formatCodeChanges(text) {
+    const raw = String(text || "").trim();
+    if (!raw) return "—";
+    const added = raw.match(/([\d,.]+)\s*lines?\s+added/i);
+    const removed = raw.match(/([\d,.]+)\s*lines?\s+removed/i);
+    if (!added && !removed) return raw;
+    const num = (m) => (m ? m[1].replace(/[,.]/g, "") : "0");
+    return `+${num(added)} / −${num(removed)}`;
+  }
+
+  function translateCodeChanges(text) {
+    return String(text || "")
+      .replace(/lines?\s+added/i, "líneas añadidas")
+      .replace(/lines?\s+removed/i, "líneas eliminadas");
   }
 
   function renderBadge(badge, refreshing, snap) {
@@ -769,7 +1362,7 @@
       text = "Consultando...";
       tone = "loading";
     } else if (snap && snap.ok) {
-      text = `Listo · ${snap.elapsed_seconds}s`;
+      text = `Listo · ${formatElapsedSeconds(snap.elapsed_seconds)}`;
       tone = "ok";
     } else if (snap) {
       text = "Error";
@@ -777,6 +1370,24 @@
     }
     badge.className = tone ? `status-badge ${tone}` : "status-badge";
     setText(badge, text);
+  }
+
+  // Hasta 3 modelos se muestran tal cual; con más, plegados en "N modelos"
+  // para que la tarjeta de Antigravity no crezca tanto frente a la de Claude.
+  const MAX_INLINE_MODELS = 3;
+
+  function renderModelChips(models, key) {
+    if (!models.length) return "";
+    const chips = `<div class="models-chips">${models
+      .map((m) => `<span class="model-chip">${escapeHtml(m)}</span>`)
+      .join("")}</div>`;
+    if (models.length <= MAX_INLINE_MODELS) return chips;
+    return `
+      <details class="models-disclosure" data-key="${escapeHtml(key)}">
+        <summary title="${escapeHtml(models.join(", "))}">${models.length} modelos</summary>
+        ${chips}
+      </details>
+    `;
   }
 
   function renderAntigravity() {
@@ -814,32 +1425,70 @@
 
     const groups = parsed.groups || [];
     if (groups.length) {
-      setHTML(content, groups
-        .map((grp) => {
-          const modelsLine = (grp.models || []).length
-            ? `<div class="models-line">${escapeHtml(grp.models.join(" · "))}</div>`
-            : "";
-          const bars = sortLimits(grp.limits || [])
-            .map((lim) =>
-              renderProgressBar({
-                title: standardizeLimitLabel(lim),
-                remainingPct: lim.remaining_pct,
-                usedPct: lim.used_pct,
-                resetText: formatResetText(lim.reset_text, snap.captured_at),
-              })
-            )
-            .join("");
-          return `
-            <div class="quota-group">
-              <div class="group-header">
-                <div class="group-title">${escapeHtml(standardizeGroupName(grp.name))}</div>
-                ${modelsLine}
-              </div>
-              ${bars}
+      const blocks = groups.map((grp, gi) => {
+        const modelsLine = renderModelChips(grp.models || [], `agy-models-${gi}`);
+        const bars = sortLimits(grp.limits || [])
+          .map((lim) => {
+            const resetInfo = parseResetInfo(lim.reset_text, snap.captured_at);
+            const paceInfo = computePaceInfo(lim, resetInfo);
+            return renderProgressBar({
+              title: standardizeLimitLabel(lim),
+              remainingPct: lim.remaining_pct,
+              usedPct: lim.used_pct,
+              resetText: resetInfo.text,
+              paceInfo,
+            });
+          })
+          .join("");
+        return `
+          <div class="quota-group">
+            <div class="group-header">
+              <div class="group-title">${escapeHtml(standardizeGroupName(grp.name))}</div>
+              ${modelsLine}
             </div>
-          `;
-        })
-        .join(""));
+            ${bars}
+          </div>
+        `;
+      });
+
+      const convTok = parsed.conversation_tokens;
+      if (convTok && (convTok.input || convTok.output)) {
+        const tokCards = [
+          { label: "Input conv.", value: convTok.input || "—" },
+          { label: "Output conv.", value: convTok.output || "—" },
+        ];
+        if (convTok.thinking) {
+          tokCards.push({ label: "Thinking", value: convTok.thinking });
+        }
+        const colsClass = tokCards.length === 3 ? " cols-3" : "";
+        blocks.push(`
+          <div class="session-metrics-strip${colsClass}">
+            ${tokCards
+              .map(
+                (c) => `
+                  <div class="session-metric">
+                    <span class="session-metric-label">${escapeHtml(c.label)}</span>
+                    <span class="session-metric-value">${escapeHtml(c.value)}</span>
+                  </div>
+                `
+              )
+              .join("")}
+          </div>
+        `);
+      }
+
+      if (parsed.quota_note) {
+        blocks.push(`
+          <details class="disclosure disclosure-subtle" data-key="agy-quota-note">
+            <summary><span>Notas sobre límites</span></summary>
+            <div class="disclosure-body">
+              <p class="quota-note-text">${escapeHtml(parsed.quota_note)}</p>
+            </div>
+          </details>
+        `);
+      }
+
+      setHTML(content, blocks.join(""));
     } else {
       // Sin datos en esta captura: no dejar barras de una captura anterior
       setHTML(content, `<div class="empty-state">${
@@ -851,6 +1500,14 @@
 
     setRawOutput(rawOut, sanitizeRawPanel(parsed.raw_panel), "Sin salida capturada.");
   }
+
+  const USAGE_TABLE_TITLES = {
+    skills: "Skills",
+    tools: "Herramientas",
+    subagents: "Subagentes",
+    "mcp servers": "Servidores MCP",
+    models: "Modelos",
+  };
 
   function renderClaude() {
     const snap = state.snapshots.claude;
@@ -888,6 +1545,8 @@
     const limits = parsed.limits || [];
     const sess = parsed.session || {};
     const contribs = parsed.contributors || [];
+    const contribsWindow = parsed.contributors_window || "";
+    const contribsNote = parsed.contributors_note || "";
 
     const blocks = [];
 
@@ -895,14 +1554,20 @@
       const sortedLimits = sortLimits(limits);
 
       const bars = sortedLimits
-        .map((lim) =>
-          renderProgressBar({
+        .map((lim) => {
+          const resetInfo = parseResetInfo(lim.reset_text, snap.captured_at);
+          const paceInfo = computePaceInfo(lim, resetInfo);
+          const rawElapsed = lim.elapsed_text || resetInfo.elapsedText || "";
+          const elapsedLabel = rawElapsed ? formatElapsedLabel(rawElapsed) : "";
+          return renderProgressBar({
             title: standardizeLimitLabel(lim),
             remainingPct: lim.remaining_pct,
             usedPct: lim.used_pct,
-            resetText: formatResetText(lim.reset_text, snap.captured_at),
-          })
-        )
+            resetText: resetInfo.text,
+            paceInfo,
+            elapsedLabel,
+          });
+        })
         .join("");
 
       blocks.push(`
@@ -913,8 +1578,41 @@
       `);
     }
 
+    const hasSessionTelemetry = Boolean(
+      sess.estimated_cost || sess.duration_api || sess.duration_wall || sess.code_changes
+    );
+    if (hasSessionTelemetry) {
+      const metrics = [
+        { label: "Costo sesión", value: sess.estimated_cost || "—" },
+        { label: "Duración API", value: sess.duration_api || "—" },
+        { label: "Duración total", value: sess.duration_wall || "—" },
+        {
+          label: "Cambios código",
+          value: formatCodeChanges(sess.code_changes),
+          title: sess.code_changes ? translateCodeChanges(sess.code_changes) : "",
+        },
+      ];
+      blocks.push(`
+        <div class="session-metrics-strip">
+          ${metrics
+            .map(
+              (m) => `
+                <div class="session-metric">
+                  <span class="session-metric-label">${escapeHtml(m.label)}</span>
+                  <span class="session-metric-value" title="${escapeHtml(m.title || m.value)}">${escapeHtml(m.value)}</span>
+                </div>
+              `
+            )
+            .join("")}
+        </div>
+      `);
+    }
+
     const hasModels = Boolean(sess.models && sess.models.length);
-    const hasContribs = Boolean(contribs.length);
+    const usageTables = (Array.isArray(parsed.usage_tables) ? parsed.usage_tables : []).filter(
+      (t) => t && Array.isArray(t.rows) && t.rows.length
+    );
+    const hasContribs = Boolean(contribs.length || contribsNote || usageTables.length);
 
     if (hasModels || hasContribs) {
       let tableHtml = "";
@@ -954,13 +1652,41 @@
 
       let contribsHtml = "";
       if (hasContribs) {
-        const items = contribs
+        const winHtml = contribsWindow
+          ? `<div class="contrib-header">${escapeHtml(translateContribWindow(contribsWindow))}</div>`
+          : "";
+        if (contribs.length) {
+          const items = contribs
+            .map(
+              (c) =>
+                `<li><strong>${escapeHtml(c.pct)}</strong> · ${escapeHtml(c.tip)}</li>`
+            )
+            .join("");
+          contribsHtml = `${winHtml}<ul class="contrib-list">${items}</ul>`;
+        } else if (contribsNote) {
+          contribsHtml = `${winHtml}<p class="contrib-note">${escapeHtml(contribsNote)}</p>`;
+        } else {
+          contribsHtml = winHtml;
+        }
+        contribsHtml += usageTables
           .map(
-            (c) =>
-              `<li><strong>${escapeHtml(c.pct)}</strong> · ${escapeHtml(c.tip)}</li>`
+            (t) => `
+              <div class="usage-share">
+                <div class="usage-share-title">${escapeHtml(USAGE_TABLE_TITLES[t.title.toLowerCase()] || t.title)} <span>% del uso</span></div>
+                ${t.rows
+                  .map((r) => {
+                    const pct = Math.max(0, Math.min(100, parseFloat(r.pct) || 0));
+                    return `
+                      <div class="usage-share-row">
+                        <code>${escapeHtml(r.name)}</code>
+                        <span class="usage-share-track" aria-hidden="true"><span class="usage-share-fill" style="width: ${pct}%"></span></span>
+                        <span class="mono">${escapeHtml(r.pct)}</span>
+                      </div>`;
+                  })
+                  .join("")}
+              </div>`
           )
           .join("");
-        contribsHtml = `<ul class="contrib-list">${items}</ul>`;
       }
 
       blocks.push(`
@@ -1048,12 +1774,596 @@
     if (spinner) spinner.classList.toggle("hidden", !busy);
   }
 
+  const MONTH_ES = {
+    Jan: "Ene", Feb: "Feb", Mar: "Mar", Apr: "Abr", May: "May", Jun: "Jun",
+    Jul: "Jul", Aug: "Ago", Sep: "Sep", Oct: "Oct", Nov: "Nov", Dec: "Dic",
+  };
+
+  // "1 day" -> "1 día", "12 days" -> "12 días", "Dec 2" -> "2 dic" (Stats de Claude Code)
+  const MONTH_SHORT_ES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+
+  function translateStatValue(text) {
+    if (!text) return text;
+    return String(text)
+      .replace(/\b(\d+)\s+days?\b/gi, (_, n) => `${n} ${n === "1" ? "día" : "días"}`)
+      .replace(/^([A-Za-z]{3})\s+(\d{1,2})$/, (m, mon, day) => {
+        const idx = MONTH_MAP[mon.toLowerCase()];
+        return idx === undefined ? m : `${day} ${MONTH_SHORT_ES[idx]}`;
+      });
+  }
+
+  function translateContribWindow(text) {
+    return String(text || "")
+      .replace(/^Last\s+(\d+)\s*h\b/i, "Últimas $1 h")
+      .replace(/^Last\s+(\d+)\s*d\b/i, "Últimos $1 días")
+      .replace(/shares overlap/i, "los porcentajes se solapan");
+  }
+
+  function renderClaudeStats() {
+    const section = el("claude-stats-section");
+    const badgesEl = el("claude-stats-badges");
+    const bodyEl = el("claude-stats-content");
+    const rawEl = el("claude-stats-raw");
+    if (!section || !badgesEl || !bodyEl || !rawEl) return;
+
+    const stats = state.snapshots.claude?.parsed?.stats || null;
+    if (!stats) {
+      section.classList.add("hidden");
+      setHTML(badgesEl, "");
+      setHTML(bodyEl, "");
+      setRawOutput(rawEl, "", EMPTY_RAW);
+      return;
+    }
+
+    section.classList.remove("hidden");
+
+    const badgePills = [];
+    if (stats.favorite_model) {
+      badgePills.push(
+        `<span class="stats-pill stats-pill-accent">Favorito: ${escapeHtml(stats.favorite_model)}</span>`
+      );
+    }
+    if (stats.period) {
+      const periodText = stats.period === "All time" ? "Todo el historial" : stats.period;
+      badgePills.push(`<span class="stats-pill">${escapeHtml(periodText)}</span>`);
+    }
+    if (stats.cached) {
+      const cachedTitle = stats.cached_at
+        ? `Guardado el ${formatDate(stats.cached_at)}`
+        : "Últimas estadísticas guardadas";
+      badgePills.push(
+        `<span class="stats-pill" title="${escapeHtml(cachedTitle)}">Último guardado</span>`
+      );
+    }
+    setHTML(badgesEl, badgePills.join(""));
+
+    const blocks = [];
+
+    // 1. Mapa de calor
+    const hm = stats.heatmap;
+    if (hm && Array.isArray(hm.rows) && hm.rows.length) {
+      const cols = Math.max(1, Number(hm.cols) || hm.rows[0]?.cells?.length || 52);
+      const monthsHtml = (hm.months || [])
+        .map((m) => {
+          const labelEs = MONTH_ES[m.label] || m.label;
+          const colPos = Math.min(cols, Math.max(1, Number(m.col || 0) + 1));
+          return `<span class="heatmap-month-label" style="grid-column: ${colPos};">${escapeHtml(labelEs)}</span>`;
+        })
+        .join("");
+
+      const dayLabels = ["", "Lun", "", "Mié", "", "Vie", ""];
+      const daysHtml = hm.rows
+        .map(
+          (_, idx) =>
+            `<span class="heatmap-day-label">${escapeHtml(dayLabels[idx] || "")}</span>`
+        )
+        .join("");
+
+      const levelTitles = ["Sin actividad", "Baja", "Media", "Alta", "Muy alta"];
+      const cellsHtml = hm.rows
+        .map((row) =>
+          (row.cells || [])
+            .map((lvl) => {
+              if (lvl === null || lvl === undefined) {
+                return `<span class="heatmap-cell" data-empty="1" aria-hidden="true"></span>`;
+              }
+              const clamped = Math.max(0, Math.min(4, Number(lvl)));
+              return `<span class="heatmap-cell" data-level="${clamped}" title="${levelTitles[clamped]}"></span>`;
+            })
+            .join("")
+        )
+        .join("");
+
+      blocks.push(`
+        <div class="heatmap-section">
+          <div class="heatmap-scroll">
+            <div class="heatmap-layout" style="--hm-cols: ${cols};">
+              <div class="heatmap-months">${monthsHtml}</div>
+              <div class="heatmap-days" aria-hidden="true">${daysHtml}</div>
+              <div class="heatmap-grid" role="img" aria-label="Mapa de calor de actividad anual en Claude Code">${cellsHtml}</div>
+            </div>
+          </div>
+          <div class="heatmap-footer">
+            <span class="heatmap-caption">Actividad registrada en las últimas ${cols} semanas</span>
+            <div class="heatmap-legend" aria-hidden="true">
+              <span>Menos</span>
+              <span class="heatmap-cell" data-level="0"></span>
+              <span class="heatmap-cell" data-level="1"></span>
+              <span class="heatmap-cell" data-level="2"></span>
+              <span class="heatmap-cell" data-level="3"></span>
+              <span class="heatmap-cell" data-level="4"></span>
+              <span>Más</span>
+            </div>
+          </div>
+        </div>
+      `);
+    }
+
+    // 2. Grid de métricas históricas
+    const statCards = [
+      {
+        label: "Tokens totales",
+        value: stats.total_tokens || "—",
+        sub: stats.favorite_model ? `Modelo favorito: ${stats.favorite_model}` : "Acumulado global",
+      },
+      {
+        label: "Sesiones",
+        value: stats.sessions || "—",
+        sub: stats.longest_session ? `Más larga: ${stats.longest_session}` : "Historial local",
+      },
+      {
+        label: "Días activos",
+        value: stats.active_days || "—",
+        sub: stats.most_active_day ? `Día pico: ${translateStatValue(stats.most_active_day)}` : "Constancia",
+      },
+      {
+        label: "Racha actual",
+        value: translateStatValue(stats.current_streak) || "—",
+        sub: stats.longest_streak ? `Mejor racha: ${translateStatValue(stats.longest_streak)}` : "Seguimiento diario",
+      },
+    ];
+    blocks.push(`
+      <div class="stats-kpis-grid">
+        ${statCards
+          .map(
+            (c) => `
+              <div class="stats-metric-card">
+                <span class="stats-metric-label">${escapeHtml(c.label)}</span>
+                <span class="stats-metric-val">${escapeHtml(c.value)}</span>
+                <span class="stats-metric-sub">${escapeHtml(c.sub)}</span>
+              </div>
+            `
+          )
+          .join("")}
+      </div>
+    `);
+
+    // 3. Desglose proporcional de tokens
+    const tb = stats.token_breakdown;
+    if (tb) {
+      const items = [
+        { key: "input", label: "Input", raw: tb.input || "0", cls: "seg-input" },
+        { key: "output", label: "Output", raw: tb.output || "0", cls: "seg-output" },
+        { key: "cache_read", label: "Cache read", raw: tb.cache_read || "0", cls: "seg-cache-read" },
+        { key: "cache_write", label: "Cache write", raw: tb.cache_write || "0", cls: "seg-cache-write" },
+      ];
+      const counts = items.map((it) => parseTokenCount(it.raw) || 0);
+      const totalCount = counts.reduce((acc, v) => acc + v, 0);
+      const inputPlusCache = counts[0] + counts[2] + counts[3];
+      const cacheHitPct =
+        inputPlusCache > 0 ? Math.round((counts[2] / inputPlusCache) * 1000) / 10 : null;
+
+      const barHtml =
+        totalCount > 0
+          ? `<div class="token-mix-bar" aria-hidden="true">${items
+              .map((it, idx) => {
+                if (counts[idx] <= 0) return "";
+                const pct = Math.max(0.5, (counts[idx] / totalCount) * 100);
+                return `<span class="token-mix-seg ${it.cls}" style="width: ${pct.toFixed(2)}%" title="${escapeHtml(it.label)}: ${escapeHtml(it.raw)}"></span>`;
+              })
+              .join("")}</div>`
+          : "";
+
+      blocks.push(`
+        <div class="token-mix-box">
+          <div class="token-mix-head">
+            <span class="token-mix-title">Distribución acumulada de tokens</span>
+            ${
+              cacheHitPct !== null
+                ? `<span class="token-cache-ratio">Eficiencia caché: ${cacheHitPct}% lecturas</span>`
+                : ""
+            }
+          </div>
+          ${barHtml}
+          <div class="token-mix-legend">
+            ${items
+              .map(
+                (it) => `
+                  <span class="token-mix-item">
+                    <span class="token-dot ${it.cls}" aria-hidden="true"></span>
+                    <span>${escapeHtml(it.label)}: <strong>${escapeHtml(it.raw)}</strong></span>
+                  </span>
+                `
+              )
+              .join("")}
+          </div>
+        </div>
+      `);
+    }
+
+    // 4. Dato curioso
+    if (stats.fun_fact) {
+      blocks.push(`
+        <div class="stats-fun-fact">
+          <span aria-hidden="true">✦</span>
+          <span>${escapeHtml(stats.fun_fact)}</span>
+        </div>
+      `);
+    }
+
+    setHTML(bodyEl, blocks.join(""));
+    setRawOutput(rawEl, sanitizeRawPanel(stats.raw_stats), "Sin salida capturada.");
+  }
+
+  // ---- Tira de KPI (resumen superior) ----
+  // computeOverviewKpis es pura (testeable con node); renderOverviewStrip pinta.
+
+  // "3.6b" -> "3,6 mil M", "18.8m" -> "18,8 M", "28.5k" -> "28,5 mil"
+  function formatTokensEs(text) {
+    const n = parseTokenCount(text);
+    if (n === null) return text || "—";
+    const fmt = (v) => String(Math.round(v * 10) / 10).replace(".", ",");
+    if (n >= 1e9) return `${fmt(n / 1e9)} mil M`;
+    if (n >= 1e6) return `${fmt(n / 1e6)} M`;
+    if (n >= 1e3) return `${fmt(n / 1e3)} mil`;
+    return String(Math.round(n));
+  }
+
+  function collectLimitEntries(snapshots) {
+    const out = [];
+    const agy = snapshots?.antigravity;
+    const claude = snapshots?.claude;
+    for (const grp of agy?.parsed?.groups || []) {
+      const groupName = standardizeGroupName(grp.name);
+      for (const lim of grp.limits || []) {
+        out.push({
+          providerKey: "antigravity",
+          groupName,
+          where: `Antigravity · ${groupName.replace(/^Modelos\s+/i, "")}`,
+          lim,
+          snap: agy,
+        });
+      }
+    }
+    for (const lim of claude?.parsed?.limits || []) {
+      out.push({ providerKey: "claude", groupName: "Modelos Claude", where: "Claude Code", lim, snap: claude });
+    }
+    return out.filter(
+      (e) => typeof e.lim.remaining_pct === "number" && Number.isFinite(e.lim.remaining_pct)
+    );
+  }
+
+  // Marca de dato viejo: captura fallida, o más antigua de lo esperado
+  function staleFlag(snap, autoRefreshSeconds, nowDate = new Date()) {
+    if (!snap) return null;
+    if (snap.ok === false) {
+      return { level: "error", text: "captura fallida", title: snap.error || "La última captura falló" };
+    }
+    const captured = Date.parse(snap.captured_at || "");
+    if (!Number.isFinite(captured)) return null;
+    const ageMin = Math.floor((nowDate.getTime() - captured) / 60000);
+    const auto = Number(autoRefreshSeconds) || 0;
+    const thresholdMin = auto > 0 ? Math.max(10, Math.ceil((2 * auto) / 60)) : 60;
+    if (ageMin < thresholdMin) return null;
+    return {
+      level: "stale",
+      text: `de hace ${formatDurationMinutes(ageMin)}`,
+      title: `Última captura: ${formatDate(snap.captured_at)}`,
+    };
+  }
+
+  const PACE_LABELS = {
+    ahead: { value: "Holgado", tone: "ok" },
+    on_track: { value: "En ritmo", tone: "ok" },
+    neutral: { value: "Sin consumo aún", tone: "" },
+    behind: { value: "Ajustado", tone: "warn" },
+  };
+
+  const PENDING = "Pendiente de la próxima captura";
+
+  function computeOverviewKpis(snapshots, config, nowDate = new Date()) {
+    const auto = config?.auto_refresh_seconds || 0;
+    const entries = collectLimitEntries(snapshots);
+    const claudeSnap = snapshots?.claude || null;
+    const stats = claudeSnap?.parsed?.stats || null;
+    const kpis = [];
+
+    // 1. Cuota de 5 h más baja: cuál es y cuándo se recupera
+    const five = entries
+      .filter((e) => limitKind(e.lim) === "five_hour")
+      .sort((a, b) => a.lim.remaining_pct - b.lim.remaining_pct);
+    if (five.length) {
+      const e = five[0];
+      const info = parseResetInfo(e.lim.reset_text, e.snap.captured_at, nowDate);
+      let sub = "";
+      if (info.kind === "countdown") {
+        sub = `Se reinicia en ${formatDurationMinutes(info.remMinutes)}${info.targetLabel ? ` · ${info.targetLabel}` : ""}`;
+      } else if (info.kind === "expired") {
+        sub = "Ya se reinició: actualiza para ver el valor nuevo";
+      } else if (info.kind === "available") {
+        sub = AVAILABLE_TEXT;
+      } else {
+        sub = info.text || "";
+      }
+      kpis.push({
+        key: "min5h",
+        label: "Cuota mínima (5 h)",
+        value: formatPct(e.lim.remaining_pct),
+        note: e.where,
+        tone: toneClass(e.lim.remaining_pct),
+        sub,
+        flag: staleFlag(e.snap, auto, nowDate),
+      });
+    } else {
+      kpis.push({ key: "min5h", label: "Cuota mínima (5 h)", value: "—", note: "", tone: "", sub: PENDING, flag: null });
+    }
+
+    // 2. Ritmo semanal: el límite semanal que va peor respecto al tiempo transcurrido
+    const weekly = entries.filter((e) => /^weekly/.test(limitKind(e.lim)));
+    const paced = weekly
+      .map((e) => {
+        const info = parseResetInfo(e.lim.reset_text, e.snap.captured_at, nowDate);
+        const pace = computePaceInfo(e.lim, info);
+        return pace ? { e, pace, diff: e.lim.remaining_pct - pace.expectedRemainingPct } : null;
+      })
+      .filter(Boolean)
+      .sort((a, b) => a.diff - b.diff);
+    if (paced.length) {
+      const { e, pace, diff } = paced[0];
+      const meta = PACE_LABELS[pace.status] || PACE_LABELS.on_track;
+      const pts = Math.round(Math.abs(diff));
+      const tone =
+        pace.status === "behind" ? (e.lim.remaining_pct < QUOTA_LEVELS.low ? "danger" : "warn") : meta.tone;
+      const vsPace =
+        pace.status === "neutral"
+          ? "la ventana acaba de empezar"
+          : `esperado ~${formatPct(pace.expectedRemainingPct)}`;
+      kpis.push({
+        key: "pace",
+        label: "Ritmo semanal",
+        value: meta.value,
+        note: e.where,
+        tone,
+        sub: `${formatPct(e.lim.remaining_pct)} disponible · ${vsPace}`,
+        title: `Al ritmo justo te quedaría ${formatPct(pace.expectedRemainingPct)} a estas alturas de la semana (${formatPct(pace.elapsedPct)} transcurrido).`,
+        flag: staleFlag(e.snap, auto, nowDate),
+      });
+    } else if (weekly.length) {
+      const minWeekly = weekly.reduce((a, b) => (b.lim.remaining_pct < a.lim.remaining_pct ? b : a));
+      kpis.push({
+        key: "pace",
+        label: "Ritmo semanal",
+        value: minWeekly.lim.remaining_pct >= 99.95 ? "Sin consumo" : formatPct(minWeekly.lim.remaining_pct),
+        note: minWeekly.where,
+        tone: toneClass(minWeekly.lim.remaining_pct),
+        sub: "Sin datos de la ventana para calcular el ritmo",
+        flag: staleFlag(minWeekly.snap, auto, nowDate),
+      });
+    } else {
+      kpis.push({ key: "pace", label: "Ritmo semanal", value: "—", note: "", tone: "", sub: PENDING, flag: null });
+    }
+
+    // 3 y 4. Acumulados de la pestaña Stats de Claude Code
+    const claudeFlag = staleFlag(claudeSnap, auto, nowDate);
+    const statsFlag = stats?.cached
+      ? {
+          level: "stale",
+          text: "último guardado",
+          title: stats.cached_at
+            ? `Estadísticas guardadas el ${formatDate(stats.cached_at)}`
+            : "Últimas estadísticas guardadas",
+        }
+      : claudeFlag;
+    if (stats?.total_tokens) {
+      const tb = stats.token_breakdown || null;
+      let cacheHit = null;
+      if (tb) {
+        const inp = parseTokenCount(tb.input) || 0;
+        const cr = parseTokenCount(tb.cache_read) || 0;
+        const cw = parseTokenCount(tb.cache_write) || 0;
+        if (inp + cr + cw > 0) cacheHit = Math.round((cr / (inp + cr + cw)) * 100);
+      }
+      kpis.push({
+        key: "tokens",
+        label: "Tokens totales",
+        value: formatTokensEs(stats.total_tokens),
+        note: "Claude Code",
+        tone: "",
+        sub: [stats.favorite_model, cacheHit !== null ? `${cacheHit}% lecturas de caché` : null]
+          .filter(Boolean)
+          .join(" · ") || "Acumulado de todas las sesiones",
+        flag: statsFlag,
+      });
+    } else {
+      kpis.push({ key: "tokens", label: "Tokens totales", value: "—", note: "Claude Code", tone: "", sub: PENDING, flag: claudeFlag });
+    }
+
+    if (stats?.current_streak) {
+      kpis.push({
+        key: "streak",
+        label: "Racha actual",
+        value: translateStatValue(stats.current_streak),
+        note: "Claude Code",
+        tone: "",
+        sub: [
+          stats.longest_streak ? `Mejor: ${translateStatValue(stats.longest_streak)}` : null,
+          stats.active_days ? `${stats.active_days} días activos` : null,
+        ]
+          .filter(Boolean)
+          .join(" · "),
+        flag: statsFlag,
+      });
+    } else {
+      kpis.push({ key: "streak", label: "Racha actual", value: "—", note: "Claude Code", tone: "", sub: PENDING, flag: claudeFlag });
+    }
+
+    return kpis;
+  }
+
+  function shortOverviewNote(note) {
+    const raw = String(note || "").trim();
+    if (!raw) return "";
+    if (raw === "Claude Code") return "Claude";
+    if (raw === "Antigravity · Gemini") return "Gemini";
+    if (raw === "Antigravity · Claude y GPT") return "Claude/GPT";
+    return raw.replace(/^Antigravity\s*·\s*/i, "");
+  }
+
+  function summarizeOverviewBanner(kpis) {
+    const shortLabels = {
+      min5h: "5h mín",
+      pace: "Semanal",
+      tokens: "Tokens",
+      streak: "Racha",
+    };
+    const items = [];
+    let errorFlag = null;
+    let staleOnlyFlag = null;
+
+    for (const k of kpis || []) {
+      if (k.flag) {
+        if (k.flag.level === "error" && !errorFlag) errorFlag = k.flag;
+        else if (k.flag.level === "stale" && !staleOnlyFlag) staleOnlyFlag = k.flag;
+      }
+      if (!k.value || k.value === "—") continue;
+      const keepNote = k.key === "min5h" || k.key === "pace";
+      items.push({
+        key: k.key,
+        shortLabel: shortLabels[k.key] || k.label,
+        value: k.value,
+        note: keepNote ? shortOverviewNote(k.note) : "",
+        tone: k.tone || "",
+      });
+    }
+
+    return { items, flag: errorFlag || staleOnlyFlag || null };
+  }
+
+  function isOverviewSavedOpen() {
+    try {
+      return localStorage.getItem(OVERVIEW_OPEN_KEY) === "1";
+    } catch {
+      return false;
+    }
+  }
+
+  function renderOverviewStrip() {
+    const strip = el("overview-strip");
+    if (!strip) return;
+    if (!state.snapshots.antigravity && !state.snapshots.claude) {
+      strip.classList.add("hidden");
+      setHTML(strip, "");
+      return;
+    }
+    strip.classList.remove("hidden");
+
+    if (!strip.dataset.boundOverview) {
+      strip.dataset.boundOverview = "1";
+      strip.addEventListener(
+        "toggle",
+        (e) => {
+          const target = e.target;
+          if (target && target.matches && target.matches("details.overview-disclosure")) {
+            try {
+              localStorage.setItem(OVERVIEW_OPEN_KEY, target.open ? "1" : "0");
+            } catch {
+              // localStorage bloqueado
+            }
+          }
+        },
+        true
+      );
+    }
+
+    const kpis = computeOverviewKpis(state.snapshots, state.config);
+    const banner = summarizeOverviewBanner(kpis);
+    const openAttr = isOverviewSavedOpen() ? " open" : "";
+
+    const inlineItemsHtml = banner.items.length
+      ? banner.items
+          .map(
+            (it) => `
+              <span class="overview-item">
+                <span class="overview-item-label">${escapeHtml(it.shortLabel)}:</span>
+                <strong class="overview-item-val${it.tone ? ` tone-${it.tone}` : ""}">${escapeHtml(it.value)}</strong>${
+                  it.note ? ` <span class="overview-item-note">(${escapeHtml(it.note)})</span>` : ""
+                }
+              </span>
+            `
+          )
+          .join('<span class="summary-sep" aria-hidden="true">·</span>')
+      : '<span class="overview-item-note">Sin datos suficientes todavía</span>';
+
+    const headerFlagHtml = banner.flag
+      ? `<span class="kpi-flag kpi-flag-${banner.flag.level}" title="${escapeHtml(banner.flag.title)}">${escapeHtml(banner.flag.text)}</span>`
+      : "";
+
+    const cardsHtml = kpis
+      .map((k) => {
+        const showCardFlag =
+          k.flag &&
+          (!banner.flag ||
+            k.flag.text !== banner.flag.text ||
+            k.flag.level !== banner.flag.level);
+        return `
+          <div class="kpi-card" data-kpi="${k.key}"${k.title ? ` title="${escapeHtml(k.title)}"` : ""}>
+            <div class="kpi-label">
+              <span>${escapeHtml(k.label)}</span>
+              ${
+                showCardFlag
+                  ? `<span class="kpi-flag kpi-flag-${k.flag.level}" title="${escapeHtml(k.flag.title)}">${escapeHtml(k.flag.text)}</span>`
+                  : ""
+              }
+            </div>
+            <div class="kpi-value">
+              <span class="${k.tone ? `tone-${k.tone}` : ""}">${escapeHtml(k.value)}</span>
+              ${k.note ? `<span class="kpi-note">${escapeHtml(k.note)}</span>` : ""}
+            </div>
+            <div class="kpi-sub">${escapeHtml(k.sub)}</div>
+          </div>
+        `;
+      })
+      .join("");
+
+    setHTML(
+      strip,
+      `
+        <details class="overview-disclosure" data-key="overview-summary"${openAttr}>
+          <summary class="overview-summary">
+            <div class="overview-inline">
+              <span class="overview-title">Resumen</span>
+              ${inlineItemsHtml}
+            </div>
+            <div class="overview-summary-right">
+              ${headerFlagHtml}
+            </div>
+          </summary>
+          <div class="overview-grid">${cardsHtml}</div>
+        </details>
+      `
+    );
+  }
+
   function renderAll() {
     updateGlobalControls();
     renderAutoCountdown();
-    renderNextReset();
+    renderQuotaFocus();
+    renderOverviewStrip();
     renderAntigravity();
     renderClaude();
+    renderClaudeStats();
+    syncLumina();
+    maybeNotifyCritical();
   }
 
   // "1:05" / "1:02:09": tiempo hasta la próxima actualización automática
@@ -1234,6 +2544,7 @@
       }
       renderAll();
       schedulePollIfBusy();
+      document.dispatchEvent(new CustomEvent("dashboard:refreshed", { detail: { provider } }));
     }
   }
 
@@ -1291,8 +2602,79 @@
     }
   }
 
+  // ---- Preferencias de este navegador (no van a config.json) ----
+  function isLuminaVisible() {
+    return document.documentElement.dataset.lumina !== "off";
+  }
+
+  function setLuminaVisible(visible) {
+    if (visible) delete document.documentElement.dataset.lumina;
+    else document.documentElement.dataset.lumina = "off";
+    writePref(LUMINA_PREF_KEY, visible ? "on" : "off");
+    if (!visible && luminaController && typeof luminaController.hideSpeech === "function") {
+      luminaController.hideSpeech();
+    }
+    // Oculta: pausa animaciones y seguimiento del cursor; visible: los reanuda
+    if (luminaController && typeof luminaController.syncActivity === "function") {
+      luminaController.syncActivity();
+    }
+  }
+
+  function areLuminaKeysEnabled() {
+    return readPref(LUMINA_KEYS_PREF_KEY) !== "off";
+  }
+
+  function renderNotifyStatus(message) {
+    const node = el("pref-notify-status");
+    if (!node) return;
+    setText(node, message || "");
+    node.classList.toggle("hidden", !message);
+  }
+
+  function syncPrefsForm() {
+    el("pref-lumina").checked = isLuminaVisible();
+    el("pref-lumina-keys").checked = areLuminaKeysEnabled();
+    const supported = typeof Notification !== "undefined";
+    const notify = el("pref-notify");
+    notify.disabled = !supported;
+    notify.checked = supported && readPref(NOTIFY_PREF_KEY) === "1" && Notification.permission === "granted";
+    if (!supported) renderNotifyStatus("Este navegador no admite notificaciones.");
+    else if (Notification.permission === "denied") {
+      renderNotifyStatus("Las notificaciones están bloqueadas para este sitio en el navegador.");
+    } else renderNotifyStatus("");
+  }
+
+  async function onNotifyPrefChange(e) {
+    const wanted = e.target.checked;
+    if (!wanted) {
+      writePref(NOTIFY_PREF_KEY, "0");
+      renderNotifyStatus("");
+      return;
+    }
+    let permission = Notification.permission;
+    if (permission === "default") {
+      try {
+        permission = await Notification.requestPermission();
+      } catch {
+        permission = "denied";
+      }
+    }
+    if (permission !== "granted") {
+      e.target.checked = false;
+      writePref(NOTIFY_PREF_KEY, "0");
+      renderNotifyStatus("Sin permiso del navegador: no se enviarán notificaciones.");
+      return;
+    }
+    writePref(NOTIFY_PREF_KEY, "1");
+    // Avisar ya de lo que esté por debajo del umbral, no solo de lo que caiga después
+    writePref(NOTIFIED_KEY, "[]");
+    renderNotifyStatus("Listo: te avisaremos cuando una cuota baje del 10 %.");
+    maybeNotifyCritical();
+  }
+
   function openConfigModal() {
     const cfg = state.config || {};
+    syncPrefsForm();
     el("cfg-agy-id").value = cfg.antigravity_conversation_id || "";
     el("cfg-claude-id").value = cfg.claude_session_id || "";
     el("cfg-workdir").value = cfg.workdir || "";
@@ -1380,19 +2762,53 @@
     });
   }
 
+  // ---- Lumina: Criatura y Chispa AI interactiva ----
+  let luminaController = null;
+
+  function syncLumina() {
+    if (luminaController) {
+      luminaController.syncState();
+    }
+  }
+
   function init() {
+    luminaController =
+      typeof window !== "undefined" && typeof window.setupLumina === "function"
+        ? window.setupLumina({
+            state,
+            el,
+            setText,
+            isRefreshing,
+            isModalOpen,
+            generateLuminaAdvice,
+            buildLuminaAdvice,
+            computeLuminaStatus,
+            formatPct,
+            announce,
+            getTrendPoints: () => state.trendPoints,
+            // Botón de acción de la burbuja ("Actualizar ahora", "Reintentar…")
+            onAction: (provider) => {
+              const target = provider === "antigravity" || provider === "claude" ? provider : "all";
+              if (!isRefreshing(target)) triggerRefresh(target);
+            },
+          })
+        : null;
+    document.addEventListener("dashboard:trends-updated", (e) => {
+      state.trendPoints = Array.isArray(e.detail?.points) ? e.detail.points : [];
+      syncLumina();
+    });
     applyTheme(getCurrentTheme(), false);
 
     el("btn-theme-toggle").addEventListener("click", () => {
       const next = getCurrentTheme() === "dark" ? "light" : "dark";
-      applyTheme(next, true);
+      applyTheme(next, true, true);
     });
 
     // Seguir al sistema mientras el usuario no haya elegido un tema explícito
     const systemDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)");
     if (systemDark && systemDark.addEventListener) {
       systemDark.addEventListener("change", (e) => {
-        if (!readSavedTheme()) applyTheme(e.matches ? "dark" : "light", false);
+        if (!readSavedTheme()) applyTheme(e.matches ? "dark" : "light", false, true);
       });
     }
 
@@ -1427,6 +2843,11 @@
     });
 
     el("btn-open-config").addEventListener("click", openConfigModal);
+    el("pref-lumina").addEventListener("change", (e) => setLuminaVisible(e.target.checked));
+    el("pref-lumina-keys").addEventListener("change", (e) =>
+      writePref(LUMINA_KEYS_PREF_KEY, e.target.checked ? "on" : "off")
+    );
+    el("pref-notify").addEventListener("change", onNotifyPrefChange);
     el("btn-close-config").addEventListener("click", closeConfigModal);
     el("btn-cancel-config").addEventListener("click", closeConfigModal);
 
@@ -1468,6 +2889,7 @@
     };
     bindCopy(el("agy-copy-raw"), () => rawText("agy-raw-output"));
     bindCopy(el("claude-copy-raw"), () => rawText("claude-raw-output"));
+    bindCopy(el("claude-copy-stats"), () => rawText("claude-stats-raw"));
 
     // Al abrir el panel (doble clic en el lanzador o recarga) se actualiza solo.
     // Se omite si ambas capturas tienen menos de 1 min, para que recargar la
@@ -1484,13 +2906,23 @@
         setText(el("last-updated"), "Servidor no disponible");
       });
 
-    setInterval(renderAutoCountdown, 1000);
-
-    // Mantener actualizadas las cuentas regresivas cada minuto sin volver a consultar CLIs
-    const renderCountdowns = () => {
-      if (state.snapshots.antigravity || state.snapshots.claude) renderAll();
+    // Un solo temporizador por segundo para sincronizar la barra de auto-refresco y
+    // actualizar el próximo reinicio (y las listas de límites al cambiar de minuto)
+    // sin consultar los CLIs ni causar desajustes entre contadores.
+    let prevMinuteTick = Math.floor(Date.now() / 60000);
+    const tickSecond = () => {
+      renderAutoCountdown();
+      const currentMinute = Math.floor(Date.now() / 60000);
+      const hasSnapshots = Boolean(state.snapshots.antigravity || state.snapshots.claude);
+      if (currentMinute !== prevMinuteTick) {
+        prevMinuteTick = currentMinute;
+        if (hasSnapshots) renderAll();
+      } else if (hasSnapshots) {
+        renderQuotaFocus();
+      }
     };
-    setInterval(renderCountdowns, 60000);
+    setInterval(tickSecond, 1000);
+
     // En pestañas en segundo plano el navegador ralentiza los timers: al volver,
     // recalcular de inmediato y disparar si ya venció la próxima actualización.
     document.addEventListener("visibilitychange", () => {
@@ -1499,7 +2931,12 @@
         clearTimeout(state.autoTimer);
         onAutoTimer();
       }
-      renderCountdowns();
+      prevMinuteTick = Math.floor(Date.now() / 60000);
+      if (state.snapshots.antigravity || state.snapshots.claude) {
+        renderAll();
+      } else {
+        renderAutoCountdown();
+      }
     });
   }
 
@@ -1509,19 +2946,42 @@
     globalThis.__dashboardFormatters = {
       computeAutoProgress,
       computeNextReset,
+      computeQuotaFocus,
+      computeDocumentTitle,
+      buildFaviconSvg,
+      diffCriticalLimits,
+      formatCodeChanges,
+      formatElapsedSeconds,
+      renderModelChips,
       formatDate,
       formatClock,
       formatDurationMinutes,
+      formatElapsedLabel,
       formatResetText,
       formatTime12h,
       nextResetRefreshTarget,
       parseResetInfo,
+      parseTokenCount,
+      computePaceInfo,
       sanitizeRawPanel,
       getLimitWindowMs,
       limitKind,
       sortLimits,
+      translateStatValue,
+      collectLimitEntries,
+      collectQuotaPools,
+      computeLuminaStatus,
+      buildLuminaAdvice,
+      quotaLevel,
+      QUOTA_LEVELS,
+      computeOverviewKpis,
+      summarizeOverviewBanner,
+      formatTokensEs,
+      staleFlag,
+      translateContribWindow,
       standardizeGroupName,
       standardizeLimitLabel,
+      generateLuminaAdvice,
     };
   }
 })();

@@ -28,15 +28,22 @@ Abre tu navegador en `http://localhost:8080`.
 - **Interfaz minimalista con modo claro / oscuro**: alterna entre tema claro y oscuro desde el botón superior (guarda tu preferencia en `localStorage` o sigue la preferencia del sistema `prefers-color-scheme`).
 - **Actualización al abrir**: al abrir el panel (doble clic en el lanzador o recarga) se consultan ambos CLIs automáticamente, salvo que las dos capturas tengan menos de 1 minuto.
 - **Cuenta regresiva**: bajo el título se muestra una pequeña barra animada con el tiempo restante para la próxima actualización automática (se reinicia tras cada actualización general).
-- **Botones independientes**: el **Actualizar** de cada tarjeta y el de la barra de próximo reinicio solo consultan su asistente; el botón general consulta ambos.
-- **Barra de próximo reinicio**: destaca en la parte superior el límite/modelo más próximo a reiniciarse (o vencido), con barra de progreso de la ventana y botón **Actualizar** propio.
+- **Botones independientes**: el **Actualizar** de cada tarjeta y el botón ↻ de la barra superior solo consultan su asistente; el botón general consulta ambos.
+- **Barra del límite más ajustado**: destaca arriba el límite con menos cuota disponible entre los que tienen consumo (a igualdad, el que se recupera antes), con su % disponible, cuándo se recupera y si vas con «Ritmo alto». Los límites al 100 % no aparecen: su reinicio no devuelve nada. Si una captura quedó vieja (reinicio ya cumplido), pide actualizar.
+- **Avisos de cuota baja**: por debajo del 20 % la barra se tiñe de rojo y por debajo del 10 % pasa a «Cuota crítica». El título de la pestaña (`⚠ 3,2% Antigravity Gemini · semanal — …`) y el favicon (círculo del color del tono con el % disponible) avisan aunque el panel esté en segundo plano.
+- **Notificación opcional**: en **Configurar → Este navegador** puedes pedir una notificación del navegador cuando un límite baje del 10 %. Avisa una vez por límite (una captura fallida no hace que se repita) y vuelve a avisar si se recupera y cae de nuevo.
 - **Estándar unificado entre ambos asistentes**:
   - Muestra primero la cuota actual (`Límite de 5 horas`) y luego la semanal (`Límite semanal`).
   - Grupos normalizados (`Modelos Gemini`, `Modelos Claude y GPT`, `Modelos Claude`).
   - Horas en formato **12h `am/pm`** (solo hora y minutos, sin segundos) y tiempos restantes en horas/minutos (o días/horas si superan 24h), sin mostrar región horaria.
 - **Privacidad**: sanea correos electrónicos y metadatos de cuenta tanto en la caché (`.cache/last_snapshot.json`) como en las salidas capturadas de `/usage`.
 - **Desplegables colapsados por defecto**: salida limpia de `/usage` de cada CLI y, en Claude Code, desglose por modelo y consejos de uso.
+- **Resumen superior (KPI)**: cuota de 5 horas más baja (cuál es y cuándo se reinicia), ritmo semanal (si vas holgado o ajustado respecto al tiempo transcurrido), tokens totales y racha de Claude Code. Cada tarjeta avisa si su dato viene de una captura fallida o es más antiguo de lo esperado.
+- **Tendencia de cuotas**: gráfico del % disponible de cada límite (5 horas y semanal) en las últimas 24 h o 7 días, con tooltip al pasar el cursor y tabla de datos. Se alimenta del historial local `.cache/history.jsonl` (una línea por captura correcta, solo números; se recorta a 30 días).
+- **Actividad de Claude Code**: mapa de calor, rachas, sesiones y tokens acumulados de la pestaña Stats de `/usage`, además del desglose por modelo, consejos y tablas «% del uso» (p. ej. Skills).
 - **Comandos de reanudación** (`agy --conversation=…`, `claude --resume …`) que se copian con un clic.
+- **Lumina**: mascota que refleja el estado y el ritmo de las cuotas (holgada, baja, crítica, ritmo alto o error de captura), avisa por iniciativa propia ante cambios importantes y da consejos por grupo de modelos con acciones rápidas (tecla `C`; lista de atajos con `?`). Se puede ocultar o desactivar sus atajos desde **Configurar → Este navegador**; oculta, se pausa, no suena y sus atajos de teclado no hacen nada.
+- **Tarjetas compactas**: con más de 3 modelos, el grupo se pliega en «N modelos»; los cambios de código se muestran como `+710 / −12` y la duración de la captura en segundos enteros. Cuando Antigravity informa `Quota available` (no da hora de reinicio), se muestra «Sin reinicio pendiente».
 
 ## Requisitos
 
@@ -90,7 +97,8 @@ Guarda el PID en `.cache/server-<puerto>.pid` y el registro en `.cache/server.lo
 
 ## Configuración (`config.json`)
 
-Puedes editar los IDs de conversación/sesión desde el botón **Configurar** en el panel web o directamente en `config.json`:
+Puedes editar los IDs de conversación/sesión desde el botón **Configurar** en el panel web o directamente en `config.json`.
+Las opciones de **Este navegador** (Lumina visible, atajos de teclado de Lumina y notificaciones críticas) se guardan en `localStorage`, no en `config.json`.
 
 - `antigravity_conversation_id`: ID para retomar con `agy --conversation=<id>`.
 - `claude_session_id`: ID para retomar con `claude --resume <id>`.
@@ -105,10 +113,15 @@ Los IDs admiten hasta 128 caracteres: letras, números, `.`, `_`, `:` y `-`. No 
 - `GET /`: Interfaz web del panel.
 - `GET /api/status`: Devuelve la configuración actual y el último snapshot guardado en `.cache/last_snapshot.json`.
 - `POST /api/refresh?provider=all|antigravity|claude`: Ejecuta `/usage` en PTY en vivo y actualiza el snapshot.
+- `GET /api/history?hours=24`: Historial del % disponible por límite (de 1 h a 30 días).
 - `GET /api/config` y `POST /api/config`: Lee o actualiza `config.json`.
 
 Si se pide una actualización mientras otra del mismo CLI está en curso, se espera
 a esa captura en lugar de lanzar una segunda.
+
+La sesión reanudada de Claude Code puede contener en su historial textos del propio
+panel (`% used`, `esc to close`…). Por eso la captura solo lee el panel anclado al pie
+de la pantalla e ignora lo que hay encima.
 
 ## Seguridad
 
@@ -125,6 +138,7 @@ a esa captura en lugar de lanzar una segunda.
 bash -n scripts/panel-ctl.sh
 python3 -m pytest test_dashboard.py -v
 node --check static/app.js
+node --check static/trends.js
 ```
 
 ## Licencia

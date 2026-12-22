@@ -10,6 +10,10 @@
       let saved = null;
       try {
         saved = localStorage.getItem("dashboard-theme");
+        // Lumina oculta desde el primer pintado (preferencia de este navegador)
+        if (localStorage.getItem("dashboard-lumina") === "off") {
+          document.documentElement.dataset.lumina = "off";
+        }
       } catch {
         // localStorage bloqueado: se usa la preferencia del sistema
       }
@@ -19,13 +23,20 @@
         saved === "light" || saved === "dark" ? saved : prefersDark ? "dark" : "light";
     })();
   </script>
-  <link rel="stylesheet" href="/static/styles.css?v=2" />
+  <link rel="stylesheet" href="/static/styles.css?v=17" />
 </head>
 <body>
   <div class="app-shell">
     <header class="topbar">
       <div class="topbar-title">
-        <h1>Uso de Tokens</h1>
+        <div class="brand-heading">
+          <div class="ai-quantum-core" aria-hidden="true">
+            <span class="core-nucleus"></span>
+            <span class="core-ring ring-1"><span class="core-node"></span></span>
+            <span class="core-ring ring-2"><span class="core-node"></span></span>
+          </div>
+          <h1>Uso de Tokens</h1>
+        </div>
         <span id="last-updated" class="meta-line">Sin datos aún</span>
         <div id="next-auto-box" class="next-auto-box" data-mode="idle">
           <span id="next-auto" class="meta-line next-auto"></span>
@@ -39,6 +50,91 @@
             aria-valuenow="100"
           >
             <div id="next-auto-fill" class="auto-progress-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Lumina: Mascota / Criatura AI Flotante y Estética -->
+      <div
+        id="lumina-companion"
+        class="lumina-companion"
+        role="group"
+        aria-label="Lumina"
+      >
+        <span id="lumina-hint" class="sr-only">
+          Enter: saltar; Enter dos veces: voltereta; mantener presionado: cambiar accesorio.
+          Atajos: A accesorio, F alimentar, C consejo, M silenciar, ? ver atajos.
+        </span>
+        <div id="lumina-speech-bubble" class="lumina-speech-bubble" aria-hidden="true">
+          <span id="lumina-speech-text" class="lumina-speech-text"></span>
+          <button id="lumina-speech-action" class="lumina-speech-action" type="button" hidden></button>
+        </div>
+        <div class="lumina-stage">
+          <span class="sparkle sp-1" aria-hidden="true">✦</span>
+          <span class="sparkle sp-2" aria-hidden="true">✦</span>
+          <span class="sparkle sp-3" aria-hidden="true">✧</span>
+          <span class="sparkle sp-4" aria-hidden="true">⋆</span>
+          <div
+            id="lumina-trigger"
+            class="lumina-creature-wrap"
+            role="button"
+            tabindex="0"
+            aria-label="Lumina, consejera de cuota"
+            aria-describedby="lumina-hint"
+          >
+            <div class="lumina-halo" aria-hidden="true"></div>
+            <div class="lumina-creature" id="lumina-creature">
+              <span class="lumina-antenna" aria-hidden="true">
+                <span class="antenna-bulb"></span>
+                <span class="antenna-spark-core">✦</span>
+              </span>
+              <span class="lumina-wing wing-left" aria-hidden="true"></span>
+              <span class="lumina-wing wing-right" aria-hidden="true"></span>
+              <div class="lumina-accessory" id="lumina-accessory" aria-hidden="true"></div>
+              <div class="lumina-body">
+                <div class="lumina-glass-sheen" aria-hidden="true"></div>
+                <div class="lumina-inner-glow" aria-hidden="true"></div>
+                <div class="lumina-visor">
+                  <span class="lumina-eye eye-left"></span>
+                  <span class="lumina-eye eye-right"></span>
+                  <span class="lumina-blush blush-left"></span>
+                  <span class="lumina-blush blush-right"></span>
+                  <span class="lumina-mouth" aria-hidden="true"></span>
+                </div>
+              </div>
+            </div>
+            <div class="lumina-shadow" aria-hidden="true"></div>
+            <div class="lumina-burst-container" id="lumina-bursts" aria-hidden="true"></div>
+          </div>
+          <div class="lumina-caption">
+            <div class="lumina-header-row">
+              <span class="lumina-name">Lumina</span>
+              <div class="lumina-actions-group">
+                <button
+                  id="btn-lumina-advice"
+                  class="lumina-feed-btn lumina-advice-btn"
+                  type="button"
+                  aria-label="Consejo inteligente de cuota de Lumina (Tecla C)"
+                  title="Consejo de cuota (Tecla C)"
+                >💡</button>
+                <button
+                  id="btn-lumina-feed"
+                  class="lumina-feed-btn"
+                  type="button"
+                  aria-label="Alimentar a Lumina con snack de tokens (Tecla F)"
+                  title="Alimentar a Lumina (Tecla F)"
+                >✨</button>
+                <button
+                  id="btn-lumina-mute"
+                  class="lumina-feed-btn lumina-mute-btn"
+                  type="button"
+                  aria-pressed="false"
+                  aria-label="Silenciar sonido de Lumina (Tecla M)"
+                  title="Silenciar sonido (Tecla M)"
+                >🔊</button>
+              </div>
+            </div>
+            <span class="lumina-vibe" id="lumina-vibe">chispa creativa</span>
           </div>
         </div>
       </div>
@@ -79,12 +175,14 @@
       </div>
     </header>
 
-    <section id="next-reset-bar" class="next-reset-bar hidden" aria-label="Próximo reinicio de cuota">
+    <!-- Límite más ajustado: el de menos cuota disponible entre los que tienen consumo -->
+    <section id="next-reset-bar" class="next-reset-bar hidden" aria-label="Límite de cuota más ajustado">
       <div id="next-reset-content" class="next-reset-content"></div>
-      <!-- Botón fijo (no se regenera con el contenido): conserva el foco del teclado al refrescar -->
-      <button id="btn-refresh-next" class="btn btn-secondary btn-sm" type="button" aria-label="Actualizar ambos asistentes">
+      <!-- Botón fijo (no se regenera con el contenido): conserva el foco del teclado al refrescar.
+           Solo icono: los botones con texto «Actualizar» ya están en la cabecera y en cada tarjeta. -->
+      <button id="btn-refresh-next" class="btn btn-secondary btn-sm btn-icon-only" type="button" aria-label="Actualizar ambos asistentes" title="Actualizar ambos asistentes">
         <span class="spinner hidden" id="spinner-next" aria-hidden="true"></span>
-        <span>Actualizar</span>
+        <svg class="refresh-icon" aria-hidden="true" focusable="false" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
       </button>
     </section>
 
@@ -191,6 +289,47 @@
         </details>
       </section>
     </main>
+
+    <section id="trend-section" class="stats-card trend-card" aria-labelledby="trend-title">
+      <div class="stats-header">
+        <div class="stats-title-group">
+          <h2 id="trend-title">Tendencia de cuotas</h2>
+          <span class="stats-subtitle">% disponible por límite · <span id="trend-meta"></span></span>
+        </div>
+        <div id="trend-range" class="segmented" role="group" aria-label="Periodo de la tendencia">
+          <button type="button" data-range="24h" aria-pressed="true">24 h</button>
+          <button type="button" data-range="7d" aria-pressed="false">7 días</button>
+        </div>
+      </div>
+      <div id="trend-body" class="trend-body">
+        <div class="empty-state">Cargando historial…</div>
+      </div>
+    </section>
+
+    <section id="claude-stats-section" class="stats-card hidden" aria-label="Actividad y estadísticas de Claude Code">
+      <div class="stats-header">
+        <div class="stats-title-group">
+          <span class="provider-dot claude" aria-hidden="true"></span>
+          <h2>Actividad y Estadísticas</h2>
+          <span class="stats-subtitle">Claude Code · <code>/stats</code></span>
+        </div>
+        <div id="claude-stats-badges" class="stats-badges"></div>
+      </div>
+      <div id="claude-stats-content" class="stats-body"></div>
+      <details class="disclosure" data-key="claude-stats-raw">
+        <summary><span>Ver salida <code>/stats</code></span></summary>
+        <div class="disclosure-body">
+          <div class="terminal-toolbar">
+            <span class="terminal-label">Captura limpia</span>
+            <button class="btn-mini" id="claude-copy-stats" type="button">Copiar</button>
+          </div>
+          <pre id="claude-stats-raw" class="terminal-screen" tabindex="0" data-empty="1">Sin captura todavía.</pre>
+        </div>
+      </details>
+    </section>
+
+    <!-- Resumen (KPI): al final, como referencia secundaria -->
+    <section id="overview-strip" class="overview-strip hidden" aria-label="Resumen general"></section>
   </div>
 
   <!-- MODAL DE CONFIGURACIÓN -->
@@ -217,6 +356,22 @@
           <span>Auto-refresco (segundos, 0 = manual; mínimo 30, máximo 86400)</span>
           <input type="number" id="cfg-auto-refresh" min="0" max="86400" step="1" value="0" />
         </label>
+        <fieldset class="modal-prefs">
+          <legend>Este navegador <span class="modal-prefs-hint">(se aplica al instante)</span></legend>
+          <label class="check-row">
+            <input type="checkbox" id="pref-lumina" />
+            <span>Mostrar a Lumina en la cabecera</span>
+          </label>
+          <label class="check-row">
+            <input type="checkbox" id="pref-lumina-keys" />
+            <span>Atajos de teclado de Lumina (A, F, C, M, ?)</span>
+          </label>
+          <label class="check-row">
+            <input type="checkbox" id="pref-notify" />
+            <span>Notificarme cuando una cuota baje del 10&nbsp;% disponible</span>
+          </label>
+          <p id="pref-notify-status" class="modal-prefs-status hidden" role="status"></p>
+        </fieldset>
         <div id="config-error" class="alert-error hidden" role="alert"></div>
         <div class="modal-footer">
           <button id="btn-cancel-config" class="btn btn-secondary" type="button">Cancelar</button>
@@ -229,6 +384,8 @@
 
   <div id="sr-status" class="sr-only" role="status" aria-live="polite"></div>
 
-  <script src="/static/app.js?v=2"></script>
+  <script src="/static/lumina.js?v=17"></script>
+  <script src="/static/app.js?v=17"></script>
+  <script src="/static/trends.js?v=16"></script>
 </body>
 </html>
