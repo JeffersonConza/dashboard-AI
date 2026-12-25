@@ -1225,6 +1225,7 @@ assert.ok(fastStatus.fastPace, "Se esperaba fastPace cuando pace === 'behind'");
         ["node", "-e", node_script, str(app_js)],
         capture_output=True,
         text=True,
+        env=dict(os.environ, TZ="America/Guayaquil"),
         check=False,
     )
     assert res.returncode == 0, res.stderr or res.stdout
