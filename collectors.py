@@ -14,6 +14,7 @@ import select
 import shutil
 import signal
 import struct
+import subprocess
 import tempfile
 import termios
 import threading
@@ -189,28 +190,25 @@ def sanitize_snapshot(snapshot: Any) -> Any:
     return snapshot
 
 
+PROVIDERS = ("antigravity", "claude", "elevenlabs")
+
+
 def load_cache() -> dict[str, Any]:
     """Carga el último snapshot guardado en disco (saneado)."""
     if not CACHE_PATH.exists():
-        return {"antigravity": None, "claude": None}
+        return dict.fromkeys(PROVIDERS)
     try:
         data = json.loads(CACHE_PATH.read_text(encoding="utf-8"))
         if isinstance(data, dict):
-            return {
-                "antigravity": sanitize_snapshot(data.get("antigravity")),
-                "claude": sanitize_snapshot(data.get("claude")),
-            }
+            return {name: sanitize_snapshot(data.get(name)) for name in PROVIDERS}
     except Exception:
         pass
-    return {"antigravity": None, "claude": None}
+    return dict.fromkeys(PROVIDERS)
 
 
 def save_cache(data: dict[str, Any]) -> None:
     """Guarda en disco el snapshot más reciente."""
-    payload = {
-        "antigravity": sanitize_snapshot(data.get("antigravity")),
-        "claude": sanitize_snapshot(data.get("claude")),
-    }
+    payload = {name: sanitize_snapshot(data.get(name)) for name in PROVIDERS}
     _atomic_write_json(CACHE_PATH, payload)
 
 
@@ -1497,3 +1495,119 @@ def preserve_last_claude_stats(
     )
     merged_parsed["stats"] = carried
     return {**new_snapshot, "parsed": merged_parsed}
+
+
+# ---- ElevenLabs (créditos mensuales) ----
+ELEVENLABS_CMD = ("elevenlabs", "user", "subscription", "get", "--format", "json")
+ELEVENLABS_TIMEOUT_SECONDS = 20.0
+# La cuota es mensual: las actualizaciones generales no la consultan cada vez
+ELEVENLABS_MIN_INTERVAL_SECONDS = 3600
+ELEVENLABS_RETRY_SECONDS = 600
+
+
+def _run_json_command(cmd: list[str], timeout: float) -> Any:
+    """Ejecuta un comando sin terminal y devuelve su JSON. Lanza ValueError si falla.
+
+    El mensaje nunca incluye la salida del CLI: puede traer enlaces o tokens.
+    """
+    try:
+        # Sesión propia: al agotar el tiempo se cierran también sus procesos hijos
+        proc = subprocess.Popen(
+            cmd,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+    except OSError as exc:
+        raise ValueError(f"No se pudo iniciar el CLI: {exc.strerror}") from exc
+    try:
+        out, _ = proc.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired as exc:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        proc.communicate()
+        raise ValueError("El CLI no respondió dentro del tiempo límite.") from exc
+    if proc.returncode != 0:
+        raise ValueError(
+            f"El CLI terminó con código {proc.returncode}. "
+            "Comprueba la sesión con «elevenlabs auth status»."
+        )
+    try:
+        return json.loads(out)
+    except ValueError as exc:
+        raise ValueError("El CLI no devolvió JSON válido.") from exc
+
+
+def parse_elevenlabs_subscription(data: Any) -> dict[str, Any]:
+    """Créditos del periodo. Solo copia estos campos: el resto incluye facturación."""
+    if isinstance(data, dict) and isinstance(data.get("subscription"), dict):
+        data = data["subscription"]
+    if not isinstance(data, dict):
+        raise ValueError("Respuesta de ElevenLabs no reconocida.")
+    try:
+        used = int(data["character_count"])
+        limit = int(data["character_limit"])
+    except (KeyError, TypeError, ValueError, OverflowError) as exc:
+        raise ValueError("La respuesta de ElevenLabs no incluye los créditos.") from exc
+    if limit <= 0 or used < 0:
+        raise ValueError("ElevenLabs devolvió un límite de créditos no válido.")
+    try:
+        reset_at = datetime.fromtimestamp(
+            int(data["next_character_count_reset_unix"]), timezone.utc
+        ).isoformat()
+    except (KeyError, TypeError, ValueError, OverflowError, OSError):
+        reset_at = None
+    remaining_pct = round(max(0.0, 100.0 - used / limit * 100.0), 2)
+    return {
+        "tier": str(data.get("tier") or "")[:40],
+        "used": used,
+        "limit": limit,
+        "remaining_pct": remaining_pct,
+        "used_pct": round(100.0 - remaining_pct, 2),
+        "reset_at": reset_at,
+    }
+
+
+def collect_elevenlabs() -> dict[str, Any] | None:
+    """Créditos de ElevenLabs, o None si su CLI no está instalado (sin tarjeta)."""
+    try:
+        binary = resolve_binary(ELEVENLABS_CMD[0])
+    except FileNotFoundError:
+        return None
+    started = time.monotonic()
+    parsed, error = None, None
+    try:
+        parsed = parse_elevenlabs_subscription(
+            _run_json_command([binary, *ELEVENLABS_CMD[1:]], ELEVENLABS_TIMEOUT_SECONDS)
+        )
+    except ValueError as exc:
+        error = str(exc)
+    return {
+        "provider": "elevenlabs",
+        "ok": error is None,
+        "captured_at": _now_iso(),
+        "elapsed_seconds": round(time.monotonic() - started, 2),
+        "command": " ".join(ELEVENLABS_CMD),
+        "error": error,
+        "parsed": parsed,
+    }
+
+
+def elevenlabs_is_due(snapshot: Any, now: datetime | None = None) -> bool:
+    """Indica si una actualización general debe volver a consultar ElevenLabs."""
+    if not isinstance(snapshot, dict):
+        return True
+    now = now or datetime.now(timezone.utc)
+    captured = _record_time({"t": snapshot.get("captured_at")})
+    if captured is None:
+        return True
+    wait = ELEVENLABS_MIN_INTERVAL_SECONDS if snapshot.get("ok") else ELEVENLABS_RETRY_SECONDS
+    age = (now - captured).total_seconds()
+    if age < 0 or age >= wait:
+        return True
+    # El periodo se renovó después de la captura: el dato ya no vale
+    reset = _record_time({"t": (snapshot.get("parsed") or {}).get("reset_at")})
+    return reset is not None and captured < reset <= now

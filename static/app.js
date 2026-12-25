@@ -7,14 +7,14 @@
 
   const state = {
     config: null,
-    snapshots: { antigravity: null, claude: null },
-    refreshing: { antigravity: false, claude: false },
+    snapshots: { antigravity: null, claude: null, elevenlabs: null },
+    refreshing: { antigravity: false, claude: false, elevenlabs: false },
     autoTimer: null,
     autoDurationMs: 0,
     nextAutoAt: null,
     allPending: 0, // actualizaciones generales en curso iniciadas por esta pestaña
     pollTimer: null,
-    requestError: { antigravity: null, claude: null },
+    requestError: { antigravity: null, claude: null, elevenlabs: null },
     trendPoints: [],
     configProblem: null,
   };
@@ -996,10 +996,18 @@
         })}: ${formatPct(rem)} disponible`,
       });
     }
+    // ElevenLabs no es un asistente de código: avisa, pero no entra en
+    // collectLimitEntries (límite más ajustado, resumen y consejos de Lumina)
+    const eleven = snapshots?.elevenlabs;
+    const elevenRem = eleven?.ok ? limitRemaining(eleven.parsed) : null;
+    if (elevenRem !== null && elevenRem < CRITICAL_PCT) {
+      const key = "elevenlabs|créditos";
+      current.set(key, { key, text: `ElevenLabs · créditos: ${formatPct(elevenRem)} disponible` });
+    }
     // Un asistente sin captura válida (fallida o ausente) no trae límites: sus
     // avisos se conservan para no repetirlos tras la siguiente captura buena.
     const unknown = new Set(
-      ["antigravity", "claude"].filter((p) => !snapshots?.[p] || snapshots[p].ok === false)
+      ["antigravity", "claude", "elevenlabs"].filter((p) => !snapshots?.[p] || snapshots[p].ok === false)
     );
     const fresh = [...current.values()].filter((c) => !notified.has(c.key));
     const keep = [...notified].filter((k) => current.has(k) || unknown.has(k.split("|")[0]));
@@ -1575,6 +1583,49 @@
     setRawOutput(rawOut, sanitizeRawPanel(parsed.raw_panel), "Sin salida capturada.");
   }
 
+  // Créditos mensuales: datos de la barra de ElevenLabs (pura, probada desde Node)
+  function describeElevenlabs(parsed, nowDate = new Date()) {
+    const count = (n) => String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+$)/g, ".");
+    const rem = limitRemaining(parsed);
+    const resetMs = Date.parse(parsed?.reset_at || "");
+    let resetText = "";
+    if (Number.isFinite(resetMs)) {
+      const when = formatDate(parsed.reset_at);
+      const mins = minutesUntil(resetMs, nowDate.getTime());
+      resetText = mins > 0
+        ? `Se reinicia en ${formatDurationMinutes(mins)} · ${when}`
+        : `Ya se reinició (actualiza) · ${when}`;
+    }
+    const level = quotaLevel(rem);
+    return {
+      title: level === "critical" || level === "low" ? `Créditos del mes · ${FOCUS_TAGS[level]}` : "Créditos del mes",
+      remainingPct: rem,
+      usedPct: rem === null ? null : 100 - rem,
+      resetText,
+      elapsedLabel: `${count(parsed?.used)} de ${count(parsed?.limit)} usados`,
+    };
+  }
+
+  function renderElevenlabs() {
+    const snap = state.snapshots.elevenlabs;
+    el("panel-elevenlabs").classList.toggle("hidden", !snap);
+    if (!snap) return;
+    const parsed = snap.parsed;
+    renderBadge(el("elevenlabs-status-badge"), state.refreshing.elevenlabs, snap);
+    const tier = parsed?.tier ? `Plan ${parsed.tier.charAt(0).toUpperCase()}${parsed.tier.slice(1)}` : "";
+    setHTML(
+      el("elevenlabs-meta"),
+      `<span>${escapeHtml([formatDate(snap.captured_at), tier].filter(Boolean).join(" · "))}</span>`
+    );
+    showErrorBox(el("elevenlabs-error-box"), snap.error, state.requestError.elevenlabs);
+    setHTML(
+      el("elevenlabs-content"),
+      parsed
+        ? renderProgressBar(describeElevenlabs(parsed))
+        : `<div class="empty-state">No se pudieron leer los créditos.</div>`
+    );
+  }
+
   const USAGE_TABLE_TITLES = {
     skills: "Skills",
     tools: "Herramientas",
@@ -1804,6 +1855,9 @@
     setRefreshButtonBusy(el("btn-refresh-all"), el("spinner-all"), isRefreshing("all"));
     setRefreshButtonBusy(el("btn-refresh-agy"), el("spinner-agy"), isRefreshing("antigravity"));
     setRefreshButtonBusy(el("btn-refresh-claude"), el("spinner-claude"), isRefreshing("claude"));
+    setRefreshButtonBusy(
+      el("btn-refresh-elevenlabs"), el("spinner-elevenlabs"), isRefreshing("elevenlabs")
+    );
 
     if (state.config) {
       syncAutoRefreshSelect(state.config.auto_refresh_seconds || 0);
@@ -2437,6 +2491,7 @@
     renderOverviewStrip();
     renderAntigravity();
     renderClaude();
+    renderElevenlabs();
     renderClaudeStats();
     syncLumina();
     maybeNotifyCritical();
@@ -2549,7 +2604,7 @@
       clearTimeout(state.pollTimer);
       state.pollTimer = null;
     }
-    if (state.refreshing.antigravity || state.refreshing.claude) {
+    if (state.refreshing.antigravity || state.refreshing.claude || state.refreshing.elevenlabs) {
       state.pollTimer = setTimeout(() => {
         fetchStatus().catch((err) => console.error(err));
       }, 2000);
@@ -2585,6 +2640,7 @@
     } else {
       state.refreshing[provider] = true;
     }
+    // En "all", el servidor decide si toca consultar también ElevenLabs
     const affected = provider === "all" ? ["antigravity", "claude"] : [provider];
     affected.forEach((p) => {
       state.requestError[p] = null;
@@ -2604,13 +2660,8 @@
       state.snapshots = data.snapshots || { antigravity: null, claude: null };
       state.refreshing = data.refreshing || { antigravity: false, claude: false };
     } catch (err) {
-      if (provider === "all" || provider === "antigravity") {
-        state.refreshing.antigravity = false;
-      }
-      if (provider === "all" || provider === "claude") {
-        state.refreshing.claude = false;
-      }
       affected.forEach((p) => {
+        state.refreshing[p] = false;
         state.requestError[p] = `No se pudo completar la actualización: ${err.message}`;
       });
       console.error("Error refrescando:", err);
@@ -2900,6 +2951,7 @@
     bindRefresh("btn-refresh-all", () => "all");
     bindRefresh("btn-refresh-agy", () => "antigravity");
     bindRefresh("btn-refresh-claude", () => "claude");
+    bindRefresh("btn-refresh-elevenlabs", () => "elevenlabs");
     bindRefresh("btn-refresh-next", () => el("btn-refresh-next").dataset.provider || "all");
 
     el("auto-refresh-select").addEventListener("change", async (e) => {
@@ -3029,6 +3081,7 @@
       computeDocumentTitle,
       buildFaviconSvg,
       diffCriticalLimits,
+      describeElevenlabs,
       formatCodeChanges,
       formatElapsedSeconds,
       renderModelChips,

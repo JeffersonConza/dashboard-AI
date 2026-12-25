@@ -16,10 +16,13 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from collectors import (
+    PROVIDERS,
     append_history,
     collect_antigravity,
     collect_claude,
+    collect_elevenlabs,
     config_problem,
+    elevenlabs_is_due,
     history_csv,
     load_cache,
     load_config,
@@ -75,10 +78,7 @@ async def _local_only_guard(request: Request, call_next):
     return response
 
 
-_LOCKS: dict[str, asyncio.Lock] = {
-    "antigravity": asyncio.Lock(),
-    "claude": asyncio.Lock(),
-}
+_LOCKS: dict[str, asyncio.Lock] = {name: asyncio.Lock() for name in PROVIDERS}
 _CACHE: dict[str, Any] = load_cache()
 try:
     seed_history_from_cache(_CACHE)
@@ -97,18 +97,12 @@ def _status_payload() -> dict[str, Any]:
     return {
         "config": load_config(),
         "config_problem": config_problem(),
-        "snapshots": {
-            "antigravity": _CACHE.get("antigravity"),
-            "claude": _CACHE.get("claude"),
-        },
-        "refreshing": {
-            "antigravity": _LOCKS["antigravity"].locked(),
-            "claude": _LOCKS["claude"].locked(),
-        },
+        "snapshots": {name: _CACHE.get(name) for name in PROVIDERS},
+        "refreshing": {name: _LOCKS[name].locked() for name in PROVIDERS},
     }
 
 
-async def _refresh_provider(name: str, cfg: dict[str, Any]) -> dict[str, Any]:
+async def _refresh_provider(name: str, cfg: dict[str, Any]) -> dict[str, Any] | None:
     lock = _LOCKS[name]
     if lock.locked():
         # Ya hay una captura en curso: esperar su resultado en vez de lanzar
@@ -123,6 +117,8 @@ async def _refresh_provider(name: str, cfg: dict[str, Any]) -> dict[str, Any]:
                 str(cfg.get("antigravity_conversation_id") or ""),
                 workdir,
             )
+        elif name == "elevenlabs":
+            result = await asyncio.to_thread(collect_elevenlabs)
         else:
             result = await asyncio.to_thread(
                 collect_claude,
@@ -162,11 +158,17 @@ async def get_status() -> dict[str, Any]:
 
 @app.post("/api/refresh")
 async def refresh_usage(
-    provider: str = Query("all", pattern="^(all|antigravity|claude)$")
+    provider: str = Query("all", pattern="^(all|antigravity|claude|elevenlabs)$")
 ) -> dict[str, Any]:
-    """Ejecuta /usage en vivo para uno o ambos asistentes y actualiza la caché."""
+    """Ejecuta /usage en vivo para uno o ambos asistentes y actualiza la caché.
+
+    ElevenLabs se suma a "all" como mucho una vez por hora; pedido por su nombre,
+    se consulta siempre.
+    """
     cfg = load_config()
     targets = ["antigravity", "claude"] if provider == "all" else [provider]
+    if provider == "all" and elevenlabs_is_due(_CACHE.get("elevenlabs")):
+        targets.append("elevenlabs")
     await asyncio.gather(*(_refresh_provider(t, cfg) for t in targets))
     return _status_payload()
 

@@ -2970,3 +2970,148 @@ require({json.dumps(str(trends_js))});
     data = json.loads(out.stdout)
     assert data["urls"] == ["/api/history?hours=24", "/api/history?hours=168"]
     assert data["meta"] == "7 capturas en los últimos 7 días"
+
+
+_ELEVEN_JSON = {
+    "tier": "starter",
+    "character_count": 1174,
+    "character_limit": 40000,
+    "next_character_count_reset_unix": 1800759478,
+    "next_invoice": {"amount_due_cents": 600},
+    "open_invoices": ["https://pagos.example/privado"],
+}
+
+
+def _fake_elevenlabs(tmp_path, monkeypatch, body: str) -> None:
+    """Pone en PATH un CLI falso: ninguna prueba llama al real."""
+    exe = tmp_path / "elevenlabs"
+    exe.write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
+    exe.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{tmp_path}{os.pathsep}{os.environ['PATH']}")
+
+
+def test_elevenlabs_reads_credits_and_drops_billing(tmp_path, monkeypatch) -> None:
+    _fake_elevenlabs(tmp_path, monkeypatch, f"echo '{json.dumps(_ELEVEN_JSON)}'")
+    snap = collectors.collect_elevenlabs()
+    assert snap["ok"] is True and snap["error"] is None
+    assert snap["parsed"] == {
+        "tier": "starter",
+        "used": 1174,
+        "limit": 40000,
+        "remaining_pct": 97.06,
+        "used_pct": 2.94,
+        "reset_at": "2027-01-24T02:57:58+00:00",
+    }
+    collectors.save_cache({"elevenlabs": snap})
+    assert collectors.load_cache()["elevenlabs"] == snap
+    assert collectors.append_history(snap) is False  # no se mezcla con la tendencia
+
+
+def test_elevenlabs_failures_do_not_leak_output(tmp_path, monkeypatch) -> None:
+    for body in (
+        "echo https://x.example/?oobCode=secreto; echo secreto >&2; exit 3",
+        "echo secreto",
+        "echo '{}'",
+        "echo '{\"character_count\": 1, \"character_limit\": 0}'",
+    ):
+        _fake_elevenlabs(tmp_path, monkeypatch, body)
+        snap = collectors.collect_elevenlabs()
+        assert snap["ok"] is False and snap["error"] and snap["parsed"] is None
+        assert "secreto" not in json.dumps(snap)
+
+    monkeypatch.setattr(collectors, "ELEVENLABS_TIMEOUT_SECONDS", 0.3)
+    _fake_elevenlabs(tmp_path, monkeypatch, "sleep 30 & sleep 30")
+    started = time.monotonic()
+    assert "tiempo límite" in collectors.collect_elevenlabs()["error"]
+    assert time.monotonic() - started < 5
+
+
+def test_elevenlabs_without_cli_has_no_card(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("PATH", str(tmp_path))
+    monkeypatch.setenv("HOME", str(tmp_path))
+    assert collectors.collect_elevenlabs() is None
+
+
+def test_elevenlabs_is_due() -> None:
+    from datetime import datetime, timedelta
+
+    now = datetime.fromisoformat("2027-01-10T12:00:00+00:00")
+
+    def snap(minutes, ok=True, reset="2027-01-24T00:00:00+00:00"):
+        at = (now - timedelta(minutes=minutes)).isoformat()
+        return {"ok": ok, "captured_at": at, "parsed": {"reset_at": reset} if ok else None}
+
+    due = lambda s: collectors.elevenlabs_is_due(s, now)  # noqa: E731
+    assert due(None) and due({"ok": True})
+    assert not due(snap(59)) and due(snap(60))
+    assert not due(snap(9, ok=False)) and due(snap(10, ok=False))
+    assert due(snap(30, reset="2027-01-10T11:45:00+00:00"))  # renovado tras la captura
+
+
+def test_refresh_all_queries_elevenlabs_once_per_hour(monkeypatch) -> None:
+    import app as app_module
+
+    calls = []
+
+    def fake(name):
+        def collect(*_args):
+            calls.append(name)
+            return {"provider": name, "ok": True, "captured_at": collectors._now_iso(), "parsed": {}}
+
+        return collect
+
+    for name in collectors.PROVIDERS:
+        monkeypatch.setattr(app_module, f"collect_{name}", fake(name))
+    monkeypatch.setattr(app_module, "_CACHE", dict.fromkeys(collectors.PROVIDERS))
+    with TestClient(app) as client:
+        assert client.post("/api/refresh").json()["snapshots"]["elevenlabs"]["ok"] is True
+        client.post("/api/refresh")
+        assert (calls.count("claude"), calls.count("elevenlabs")) == (2, 1)
+        assert client.post("/api/refresh?provider=elevenlabs").status_code == 200
+        assert (calls.count("claude"), calls.count("elevenlabs")) == (2, 2)
+
+
+def test_elevenlabs_card_text_and_alerts() -> None:
+    import shutil
+    import subprocess
+    from pathlib import Path
+
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node no disponible")
+    app_js = Path(__file__).resolve().parent / "static" / "app.js"
+    script = f"""
+require({json.dumps(str(app_js))});
+const f = globalThis.__dashboardFormatters;
+const now = new Date("2026-12-25T12:00:00Z");
+const parsed = (pct) => ({{ used: 1174, limit: 40000, remaining_pct: pct, reset_at: "2027-01-24T02:57:58+00:00" }});
+const snaps = (pct, ok = true) => ({{ elevenlabs: {{ ok, parsed: ok ? parsed(pct) : null }} }});
+const first = f.diffCriticalLimits(snaps(9), []);
+console.log(JSON.stringify({{
+  card: f.describeElevenlabs(parsed(97.06), now),
+  titles: [15, 9].map((p) => f.describeElevenlabs(parsed(p), now).title),
+  expired: f.describeElevenlabs(parsed(50), new Date("2027-01-25T00:00:00Z")).resetText,
+  fresh: first.fresh.map((x) => x.text),
+  again: f.diffCriticalLimits(snaps(9), first.notified).fresh.length,
+  failed: f.diffCriticalLimits(snaps(0, false), first.notified).notified,
+  recovered: f.diffCriticalLimits(snaps(100), first.notified).notified,
+  focus: f.computeQuotaFocus(snaps(3), now).state,
+}}));
+"""
+    out = subprocess.run(
+        [node, "-e", script],
+        capture_output=True,
+        text=True,
+        check=False,
+        env=dict(os.environ, TZ="America/Guayaquil"),
+    )
+    assert out.returncode == 0, out.stderr
+    data = json.loads(out.stdout)
+    assert data["card"]["title"] == "Créditos del mes"
+    assert data["card"]["elapsedLabel"] == "1.174 de 40.000 usados"
+    assert data["card"]["resetText"].startswith("Se reinicia en 29 días 14h · 23 ")
+    assert data["titles"] == ["Créditos del mes · Cuota baja", "Créditos del mes · Cuota crítica"]
+    assert data["expired"].startswith("Ya se reinició")
+    assert data["fresh"] == ["ElevenLabs · créditos: 9% disponible"]
+    assert data["again"] == 0 and data["failed"] == ["elevenlabs|créditos"]
+    assert data["recovered"] == [] and data["focus"] == "none"

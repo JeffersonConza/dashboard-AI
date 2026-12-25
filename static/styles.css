@@ -29,6 +29,7 @@
   --badge-load-text: #0369a1;
   --agy-dot: #3b82f6;
   --claude-dot: #b45309;
+  --elevenlabs-dot: #7c3aed;
   --accent: #3b82f6;
   --auto-accent: #3b82f6;
   --auto-track: var(--border);
@@ -108,6 +109,7 @@
   --badge-load-text: #7dd3fc;
   --agy-dot: #60a5fa;
   --claude-dot: #f59e0b;
+  --elevenlabs-dot: #a78bfa;
   --accent: #60a5fa;
   --auto-accent: #60a5fa;
   --auto-track: var(--border);
@@ -1963,6 +1965,10 @@ code {
 
 .provider-dot.agy { background: var(--agy-dot); }
 .provider-dot.claude { background: var(--claude-dot); }
+.provider-dot.elevenlabs { background: var(--elevenlabs-dot); }
+
+/* Una sola barra: ocupa el ancho completo bajo los dos asistentes */
+.provider-card-wide { grid-column: 1 / -1; }
 
 .status-badge {
   font-size: 0.72rem;

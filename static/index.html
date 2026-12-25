@@ -293,6 +293,26 @@
           </div>
         </details>
       </section>
+
+      <!-- ELEVENLABS: oculta mientras no haya datos (CLI no instalado) -->
+      <section class="provider-card provider-card-wide hidden" id="panel-elevenlabs">
+        <div class="provider-header">
+          <div class="provider-heading">
+            <div class="provider-title-row">
+              <span class="provider-dot elevenlabs" aria-hidden="true"></span>
+              <h2>ElevenLabs</h2>
+              <span class="status-badge" id="elevenlabs-status-badge" aria-live="polite">En espera</span>
+            </div>
+            <div class="provider-meta" id="elevenlabs-meta"></div>
+          </div>
+          <button id="btn-refresh-elevenlabs" class="btn btn-secondary btn-sm" type="button">
+            <span class="spinner hidden" id="spinner-elevenlabs" aria-hidden="true"></span>
+            <span>Actualizar</span>
+          </button>
+        </div>
+        <div id="elevenlabs-error-box" class="alert-error hidden" role="alert"></div>
+        <div id="elevenlabs-content" class="provider-body"></div>
+      </section>
     </main>
 
     <section id="trend-section" class="stats-card trend-card" aria-labelledby="trend-title">
