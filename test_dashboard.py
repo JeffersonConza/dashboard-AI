@@ -3086,15 +3086,17 @@ const f = globalThis.__dashboardFormatters;
 const now = new Date("2026-12-25T12:00:00Z");
 const parsed = (pct) => ({{ used: 1174, limit: 40000, remaining_pct: pct, reset_at: "2027-01-24T02:57:58+00:00" }});
 const snaps = (pct, ok = true) => ({{ elevenlabs: {{ ok, parsed: ok ? parsed(pct) : null }} }});
-const first = f.diffCriticalLimits(snaps(9), []);
+const at = now.getTime(), later = Date.parse("2027-01-25T00:00:00Z");
+const first = f.diffCriticalLimits(snaps(9), [], at);
 console.log(JSON.stringify({{
   card: f.describeElevenlabs(parsed(97.06), now),
   titles: [15, 9].map((p) => f.describeElevenlabs(parsed(p), now).title),
-  expired: f.describeElevenlabs(parsed(50), new Date("2027-01-25T00:00:00Z")).resetText,
+  expired: f.describeElevenlabs(parsed(3), new Date(later)),
+  renewed: f.diffCriticalLimits(snaps(3), first.notified, later),
   fresh: first.fresh.map((x) => x.text),
-  again: f.diffCriticalLimits(snaps(9), first.notified).fresh.length,
-  failed: f.diffCriticalLimits(snaps(0, false), first.notified).notified,
-  recovered: f.diffCriticalLimits(snaps(100), first.notified).notified,
+  again: f.diffCriticalLimits(snaps(9), first.notified, at).fresh.length,
+  failed: f.diffCriticalLimits(snaps(0, false), first.notified, at).notified,
+  recovered: f.diffCriticalLimits(snaps(100), first.notified, at).notified,
   focus: f.computeQuotaFocus(snaps(3), now).state,
 }}));
 """
@@ -3111,7 +3113,42 @@ console.log(JSON.stringify({{
     assert data["card"]["elapsedLabel"] == "1.174 de 40.000 usados"
     assert data["card"]["resetText"].startswith("Se reinicia en 29 días 14h · 23 ")
     assert data["titles"] == ["Créditos del mes · Cuota baja", "Créditos del mes · Cuota crítica"]
-    assert data["expired"].startswith("Ya se reinició")
+    # Mes renovado: ni alerta ni % del periodo anterior
+    assert data["expired"]["title"] == "Créditos del mes"
+    assert data["expired"]["remainingPct"] is None
+    assert data["expired"]["resetText"].startswith("Ya se reinició")
+    assert data["expired"]["elapsedLabel"].startswith("Mes anterior: ")
+    assert data["renewed"] == {"fresh": [], "notified": []}
     assert data["fresh"] == ["ElevenLabs · créditos: 9% disponible"]
     assert data["again"] == 0 and data["failed"] == ["elevenlabs|créditos"]
     assert data["recovered"] == [] and data["focus"] == "none"
+
+
+def test_claude_panel_without_header_is_rejected(monkeypatch) -> None:
+    screen = (
+        "charla privada\n  Current session\n  ███ 97% used\n  Resets 3am\n"
+        "  Current week (all models)\n  ██ 20% used\n  Resets Dec 31, 6pm\n  Esc to close\n"
+    )
+    seen = {}
+
+    def capture(**kwargs):
+        seen["open"] = kwargs["panel_open_check"](screen)
+        return _fake_capture(screen, ok=True)(**kwargs)
+
+    monkeypatch.setattr(collectors, "capture_cli_usage", capture)
+    snap = collectors.collect_claude("", "")
+    assert snap["ok"] is False and snap["parsed"]["limits"] == []
+    assert "charla privada" not in json.dumps(snap)
+    assert seen["open"] is True  # el panel está abierto: no se reenvía Enter
+
+
+def test_elevenlabs_failure_keeps_last_credits() -> None:
+    good = {"ok": True, "captured_at": "2027-01-10T10:00:00+00:00", "parsed": {"used": 5}}
+    bad = {"ok": False, "captured_at": "2027-01-10T11:00:00+00:00", "error": "x", "parsed": None}
+    keep = collectors.preserve_last_elevenlabs
+    first = keep(bad, good)
+    assert first["ok"] is False and first["error"] == "x"
+    assert first["parsed"] == {"used": 5, "cached_at": good["captured_at"]}
+    # Varios fallos seguidos: la fecha sigue siendo la del dato bueno
+    assert keep({**bad, "captured_at": "2027-01-10T12:00:00+00:00"}, first)["parsed"] == first["parsed"]
+    assert keep(good, first) == good and keep(None, good) is None and keep(bad, None) == bad

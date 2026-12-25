@@ -977,9 +977,15 @@
     }
   }
 
+  // El mes de ElevenLabs ya se renovó: el % guardado es del periodo anterior
+  function isElevenlabsExpired(parsed, nowMs) {
+    const resetMs = Date.parse(parsed?.reset_at || "");
+    return Number.isFinite(resetMs) && resetMs <= nowMs;
+  }
+
   // Pura: qué límites acaban de bajar del umbral (avisar) y cuáles ya no lo
   // están (olvidar, para volver a avisar si caen otra vez).
-  function diffCriticalLimits(snapshots, alreadyNotified) {
+  function diffCriticalLimits(snapshots, alreadyNotified, nowMs = Date.now()) {
     const notified = new Set(alreadyNotified || []);
     const current = new Map();
     for (const e of collectLimitEntries(snapshots)) {
@@ -999,7 +1005,8 @@
     // ElevenLabs no es un asistente de código: avisa, pero no entra en
     // collectLimitEntries (límite más ajustado, resumen y consejos de Lumina)
     const eleven = snapshots?.elevenlabs;
-    const elevenRem = eleven?.ok ? limitRemaining(eleven.parsed) : null;
+    const elevenRem =
+      eleven?.ok && !isElevenlabsExpired(eleven.parsed, nowMs) ? limitRemaining(eleven.parsed) : null;
     if (elevenRem !== null && elevenRem < CRITICAL_PCT) {
       const key = "elevenlabs|créditos";
       current.set(key, { key, text: `ElevenLabs · créditos: ${formatPct(elevenRem)} disponible` });
@@ -1586,15 +1593,15 @@
   // Créditos mensuales: datos de la barra de ElevenLabs (pura, probada desde Node)
   function describeElevenlabs(parsed, nowDate = new Date()) {
     const count = (n) => String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+$)/g, ".");
-    const rem = limitRemaining(parsed);
+    const expired = isElevenlabsExpired(parsed, nowDate.getTime());
+    const rem = expired ? null : limitRemaining(parsed);
     const resetMs = Date.parse(parsed?.reset_at || "");
     let resetText = "";
     if (Number.isFinite(resetMs)) {
       const when = formatDate(parsed.reset_at);
-      const mins = minutesUntil(resetMs, nowDate.getTime());
-      resetText = mins > 0
-        ? `Se reinicia en ${formatDurationMinutes(mins)} · ${when}`
-        : `Ya se reinició (actualiza) · ${when}`;
+      resetText = expired
+        ? `Ya se reinició (actualiza) · ${when}`
+        : `Se reinicia en ${formatDurationMinutes(minutesUntil(resetMs, nowDate.getTime()))} · ${when}`;
     }
     const level = quotaLevel(rem);
     return {
@@ -1602,7 +1609,7 @@
       remainingPct: rem,
       usedPct: rem === null ? null : 100 - rem,
       resetText,
-      elapsedLabel: `${count(parsed?.used)} de ${count(parsed?.limit)} usados`,
+      elapsedLabel: `${expired ? "Mes anterior: " : ""}${count(parsed?.used)} de ${count(parsed?.limit)} usados`,
     };
   }
 
@@ -1613,9 +1620,13 @@
     const parsed = snap.parsed;
     renderBadge(el("elevenlabs-status-badge"), state.refreshing.elevenlabs, snap);
     const tier = parsed?.tier ? `Plan ${parsed.tier.charAt(0).toUpperCase()}${parsed.tier.slice(1)}` : "";
+    // Tras un fallo se muestran los créditos anteriores: la fecha es la de ese dato
+    const when = parsed?.cached_at
+      ? `Último dato: ${formatDate(parsed.cached_at)}`
+      : formatDate(snap.captured_at);
     setHTML(
       el("elevenlabs-meta"),
-      `<span>${escapeHtml([formatDate(snap.captured_at), tier].filter(Boolean).join(" · "))}</span>`
+      `<span>${escapeHtml([when, tier].filter(Boolean).join(" · "))}</span>`
     );
     showErrorBox(el("elevenlabs-error-box"), snap.error, state.requestError.elevenlabs);
     setHTML(

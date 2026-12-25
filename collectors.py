@@ -943,27 +943,31 @@ def collect_antigravity(conversation_id: str, workdir: str) -> dict[str, Any]:
     }
 
 
+def _claude_footer_index(lines: list[str]) -> int | None:
+    """Fila del pie ("esc to close") si está entre las últimas líneas visibles."""
+    non_empty = [i for i, line in enumerate(lines) if line.strip()]
+    return next(
+        (i for i in reversed(non_empty[-3:]) if "esc to close" in lines[i].lower()),
+        None,
+    )
+
+
 def claude_bottom_panel(text: str) -> str:
     """Devuelve el panel de Claude Code anclado al pie de la pantalla, o "".
 
     El panel real (/usage o Stats) siempre termina en una línea con
     "esc to close" entre las últimas líneas visibles. Si esa línea aparece más
-    arriba, es historial de la conversación y se ignora.
+    arriba, es historial de la conversación y se ignora. Sin la cabecera
+    "Settings ..." no se sabe dónde empieza el panel: también devuelve "".
     """
     lines = [line.rstrip() for line in (text or "").splitlines()]
-    non_empty = [i for i, line in enumerate(lines) if line.strip()]
-    footer = next(
-        (i for i in reversed(non_empty[-3:]) if "esc to close" in lines[i].lower()),
-        None,
-    )
+    footer = _claude_footer_index(lines)
     if footer is None:
         return ""
-    start = 0
     for i in range(footer, -1, -1):
         if "Settings" in lines[i] and ("Usage" in lines[i] or "Stats" in lines[i]):
-            start = i
-            break
-    return "\n".join(lines[start : footer + 1])
+            return "\n".join(lines[i : footer + 1])
+    return ""
 
 
 def _translate_claude_limit(label: str) -> str:
@@ -1394,7 +1398,8 @@ def collect_claude(session_id: str, workdir: str) -> dict[str, Any]:
     # la conversación reanudada puede contener textos como "% used",
     # "Refreshing usage" o "Total tokens:" (p. ej. si en ella se habló del panel).
     def panel_open_check(text: str) -> bool:
-        if claude_bottom_panel(text):
+        # Basta el pie: con el panel abierto no se debe reenviar Enter
+        if _claude_footer_index(text.splitlines()) is not None:
             return True
         tail = "\n".join(text.rstrip().splitlines()[-12:]).lower()
         return "refreshing usage" in tail
@@ -1499,7 +1504,7 @@ def preserve_last_claude_stats(
 
 # ---- ElevenLabs (créditos mensuales) ----
 ELEVENLABS_CMD = ("elevenlabs", "user", "subscription", "get", "--format", "json")
-ELEVENLABS_TIMEOUT_SECONDS = 20.0
+ELEVENLABS_TIMEOUT_SECONDS = 10.0  # lo normal son 3-4 s
 # La cuota es mensual: las actualizaciones generales no la consultan cada vez
 ELEVENLABS_MIN_INTERVAL_SECONDS = 3600
 ELEVENLABS_RETRY_SECONDS = 600
@@ -1594,6 +1599,19 @@ def collect_elevenlabs() -> dict[str, Any] | None:
         "error": error,
         "parsed": parsed,
     }
+
+
+def preserve_last_elevenlabs(
+    new_snapshot: dict[str, Any] | None, prev_snapshot: Any
+) -> dict[str, Any] | None:
+    """Tras una consulta fallida conserva los últimos créditos leídos, con su fecha."""
+    if not isinstance(new_snapshot, dict) or new_snapshot.get("ok"):
+        return new_snapshot
+    prev_parsed = prev_snapshot.get("parsed") if isinstance(prev_snapshot, dict) else None
+    if not isinstance(prev_parsed, dict):
+        return new_snapshot
+    cached_at = prev_parsed.get("cached_at") or prev_snapshot.get("captured_at")
+    return {**new_snapshot, "parsed": {**prev_parsed, "cached_at": cached_at}}
 
 
 def elevenlabs_is_due(snapshot: Any, now: datetime | None = None) -> bool:

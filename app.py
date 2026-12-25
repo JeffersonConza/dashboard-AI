@@ -28,6 +28,7 @@ from collectors import (
     load_config,
     load_history,
     preserve_last_claude_stats,
+    preserve_last_elevenlabs,
     save_cache,
     save_config,
     seed_history_from_cache,
@@ -119,6 +120,7 @@ async def _refresh_provider(name: str, cfg: dict[str, Any]) -> dict[str, Any] | 
             )
         elif name == "elevenlabs":
             result = await asyncio.to_thread(collect_elevenlabs)
+            result = preserve_last_elevenlabs(result, _CACHE.get("elevenlabs"))
         else:
             result = await asyncio.to_thread(
                 collect_claude,
