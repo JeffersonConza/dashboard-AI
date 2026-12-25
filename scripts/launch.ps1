@@ -7,11 +7,12 @@ param(
     # Vacío = distro predeterminada de WSL
     [string]$Distro = "",
     [ValidateRange(1, 65535)]
-    [int]$Port = 8081
+    [int]$Port = 8080
 )
 
 $ErrorActionPreference = "Stop"
 
+$PortGiven = $PSBoundParameters.ContainsKey("Port")
 $ProjectDir = Split-Path -Parent $PSScriptRoot
 $Url = "http://localhost:$Port/"
 $LogPath = Join-Path $ProjectDir ".cache\server.log"
@@ -165,6 +166,12 @@ try {
             if (-not (Start-PanelServer).Ok) { exit 1 }
         }
         "stop" {
+            # "start" pudo abrir un panel que ya corría en un puerto cercano:
+            # detener ese mismo, salvo que se haya pedido un puerto concreto
+            if (-not $PortGiven -and -not (Test-PanelReady)) {
+                $alt = Find-AlternativePort
+                if ($alt) { $Port = $alt }
+            }
             $r = Invoke-WslCtl "stop"
             if ($r.Code -eq 0) {
                 $text = if ($r.Output -match "not running") { "El servidor no estaba en ejecución." } else { "Servidor detenido." }

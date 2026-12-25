@@ -66,6 +66,7 @@ En la carpeta del proyecto:
 - **`Instalar Acceso Directo.bat`**: menú opcional para crear un acceso directo en el Escritorio o activar/desactivar el inicio automático en segundo plano al iniciar sesión en Windows. El inicio automático **no** se activa por defecto.
 
 Los lanzadores usan la distro predeterminada de WSL (`wsl -l -v` la marca con `*`) y el puerto `8080`.
+Si el panel ya corre en un puerto cercano (`8081`–`8085`), abren o detienen ese.
 Para otros valores, ejecuta
 `powershell -File scripts\launch.ps1 -Action start -Distro Ubuntu -Port 9090`.
 

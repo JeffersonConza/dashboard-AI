@@ -120,6 +120,11 @@ def load_config() -> dict[str, Any]:
             pass
     if not cfg.get("workdir") or not os.path.isdir(str(cfg.get("workdir"))):
         cfg["workdir"] = str(BASE_DIR)
+    # config.json se puede editar a mano: aplicar los mismos límites que al guardar
+    try:
+        cfg["auto_refresh_seconds"] = normalize_auto_refresh(int(cfg["auto_refresh_seconds"]))
+    except (TypeError, ValueError, OverflowError):
+        cfg["auto_refresh_seconds"] = 0
     return cfg
 
 
@@ -780,13 +785,13 @@ def parse_antigravity_usage(
                 "raw": m_tok.group(0),
             }
 
-    # Extraer panel limpio desde "Models & Quota" hasta la barra de navegación inferior
+    # Extraer panel limpio desde "Models & Quota" hasta la barra de navegación inferior.
+    # Vale el último: los anteriores son paneles viejos en el historial.
     start_idx = 0
     end_idx = len(lines)
     for idx, line in enumerate(lines):
         if "Models & Quota" in line:
             start_idx = idx
-            break
 
     for idx in range(start_idx + 1, len(lines)):
         stripped = lines[idx].strip()
@@ -905,7 +910,7 @@ def collect_antigravity(conversation_id: str, workdir: str) -> dict[str, Any]:
 
     def done_check(text: str, _elapsed: float) -> bool:
         # El porcentaje debe aparecer DENTRO del panel, no en el historial previo
-        idx = text.find("Models & Quota")
+        idx = text.rfind("Models & Quota")
         return idx != -1 and bool(_PERCENT_RE.search(text, idx))
 
     cap = capture_cli_usage(
@@ -920,7 +925,9 @@ def collect_antigravity(conversation_id: str, workdir: str) -> dict[str, Any]:
         settle_seconds=1.1,
     )
 
-    parsed = parse_antigravity_usage(cap["screen"], cap["pre_screen"])
+    # Sin panel, la pantalla es solo conversación: no hay cuotas que leer en ella
+    panel_text = cap["screen"] if panel_open_check(cap["screen"]) else ""
+    parsed = parse_antigravity_usage(panel_text, cap["pre_screen"])
     if cap["ok"] and not parsed["groups"]:
         cap["ok"] = False
         cap["error"] = (
@@ -1435,7 +1442,9 @@ def collect_claude(session_id: str, workdir: str) -> dict[str, Any]:
         extra_settle_seconds=0.8,
     )
 
-    parsed = parse_claude_usage(cap["screen"])
+    # Sin panel al pie, la pantalla es solo conversación: leerla daría cuotas
+    # falsas y guardaría texto privado en la caché
+    parsed = parse_claude_usage(claude_bottom_panel(cap["screen"]))
     parsed["stats"] = parse_claude_stats(cap.get("extra_screen", ""))
     if cap["ok"] and not parsed["limits"]:
         cap["ok"] = False

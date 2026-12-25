@@ -2857,3 +2857,115 @@ console.log(JSON.stringify({{
     data = json.loads(out.stdout)
     assert data["keys"] == expected_keys
     assert data["etas"] == [1, None, None, None, 1.5, None, 38, None]
+
+
+def _fake_capture(screen: str, ok: bool):
+    def capture(**kwargs):
+        # Como la captura real: solo es correcta si done_check acepta la pantalla
+        good = ok and kwargs["done_check"](screen, 1.0)
+        return {
+            "ok": good,
+            "pre_screen": "",
+            "screen": screen,
+            "extra_screen": "",
+            "elapsed_seconds": 1.0,
+            "command_display": kwargs["cmd"][0],
+            "error": None if good else "tiempo agotado",
+        }
+
+    return capture
+
+
+def _agy_panel(pct: int) -> str:
+    return (
+        "└ Models & Quota\nGEMINI MODELS\nModels within this group: Gemini Pro\n"
+        f"Weekly Limit Remaining\n[██] {pct}%\nRefreshes in 10h 3m\n"
+        "↑/↓ Scroll · pgup/pgdown Page · esc Close\n"
+    )
+
+
+def test_failed_claude_capture_does_not_read_conversation(monkeypatch) -> None:
+    screen = (
+        "  Settings  Status  Config  Usage\n  Current session\n  ███ 97% used\n"
+        "  Resets 3:50am (America/Guayaquil)\n  texto privado\n  más texto\n  y más\n❯ /usage\n"
+    )
+    monkeypatch.setattr(collectors, "capture_cli_usage", _fake_capture(screen, ok=False))
+    snap = collectors.collect_claude("", "")
+    assert snap["ok"] is False and snap["error"]
+    assert snap["parsed"]["limits"] == []
+    assert "texto privado" not in json.dumps(snap, ensure_ascii=False)
+
+
+def test_antigravity_uses_last_panel_and_ignores_conversation(monkeypatch) -> None:
+    screen = "historial\n" + _agy_panel(5) + "más conversación\n" + _agy_panel(80)
+    monkeypatch.setattr(collectors, "capture_cli_usage", _fake_capture(screen, ok=True))
+    snap = collectors.collect_antigravity("", "")
+    assert snap["ok"] is True
+    assert [l["remaining_pct"] for g in snap["parsed"]["groups"] for l in g["limits"]] == [80.0]
+    assert "más conversación" not in snap["parsed"]["raw_panel"]
+
+    # El panel nuevo aún carga: el porcentaje del viejo no lo da por terminado
+    loading = _agy_panel(5) + "└ Models & Quota\nLoading...\n"
+    monkeypatch.setattr(collectors, "capture_cli_usage", _fake_capture(loading, ok=True))
+    assert collectors.collect_antigravity("", "")["ok"] is False
+
+    # Sin panel no se leen cuotas ni se guarda la conversación
+    chat = "GEMINI MODELS\nWeekly Limit Remaining\n[██] 5%\ntexto privado\n"
+    monkeypatch.setattr(collectors, "capture_cli_usage", _fake_capture(chat, ok=False))
+    parsed = collectors.collect_antigravity("", "")["parsed"]
+    assert parsed["groups"] == [] and parsed["raw_panel"] == ""
+
+
+@pytest.mark.parametrize(
+    "raw, expected",
+    [("5", 30), ("99999999", 86400), ("-3", 0), ('"abc"', 0), ("null", 0), ("1e999", 0), ("900", 900)],
+)
+def test_hand_edited_auto_refresh_is_bounded(raw, expected) -> None:
+    collectors.CONFIG_PATH.write_text(f'{{"auto_refresh_seconds": {raw}}}', encoding="utf-8")
+    assert collectors.load_config()["auto_refresh_seconds"] == expected
+
+
+def test_trend_range_change_discards_stale_response() -> None:
+    import shutil
+    import subprocess
+    from pathlib import Path
+
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node no disponible")
+    trends_js = Path(__file__).resolve().parent / "static" / "trends.js"
+    script = f"""
+const nodes = {{ "trend-section": {{}}, "trend-meta": {{}}, "trend-body": {{}} }};
+const buttons = ["24h", "7d"].map((range) => ({{
+  dataset: {{ range }}, setAttribute() {{}}, addEventListener(_, fn) {{ this.click = fn; }},
+}}));
+let start;
+globalThis.CustomEvent = class {{}};
+globalThis.localStorage = {{ getItem: () => null, setItem() {{}} }};
+globalThis.setInterval = () => 0;
+globalThis.document = {{
+  getElementById: (id) => nodes[id],
+  querySelectorAll: () => buttons,
+  addEventListener: (name, fn) => {{ if (name === "DOMContentLoaded") start = fn; }},
+  dispatchEvent() {{}},
+}};
+const pending = [];
+globalThis.fetch = (url) => new Promise((resolve) => pending.push({{ url, resolve }}));
+const answer = async (i, n) => {{
+  pending[i].resolve({{ ok: true, json: async () => ({{ points: Array(n).fill({{ series: [] }}) }}) }});
+  await new Promise((r) => setTimeout(r, 5));
+}};
+require({json.dumps(str(trends_js))});
+(async () => {{
+  start();
+  buttons[1].click();
+  await answer(1, 7);
+  await answer(0, 2);  // la de 24 h llega tarde
+  console.log(JSON.stringify({{ urls: pending.map((p) => p.url), meta: nodes["trend-meta"].textContent }}));
+}})();
+"""
+    out = subprocess.run([node, "-e", script], capture_output=True, text=True, check=False)
+    assert out.returncode == 0, out.stderr
+    data = json.loads(out.stdout)
+    assert data["urls"] == ["/api/history?hours=24", "/api/history?hours=168"]
+    assert data["meta"] == "7 capturas en los últimos 7 días"

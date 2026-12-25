@@ -33,6 +33,7 @@
     points: [],
     loadedAt: 0,
     loading: false,
+    requestId: 0,
     error: null,
   };
 
@@ -444,13 +445,16 @@
   }
 
   async function load(force = false) {
-    if (trend.loading) return;
-    if (!force && Date.now() - trend.loadedAt < 30 * 1000) return;
+    if (!force && (trend.loading || Date.now() - trend.loadedAt < 30 * 1000)) return;
+    // Una carga forzada (cambio de rango, captura nueva) sustituye a la que esté
+    // en curso: la respuesta vieja se descarta para no pintar datos de otro rango.
+    const requestId = ++trend.requestId;
     trend.loading = true;
     try {
       const res = await fetch(`/api/history?hours=${RANGES[trend.range]}`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
+      if (requestId !== trend.requestId) return;
       trend.points = Array.isArray(data.points) ? data.points : [];
       trend.error = null;
       trend.loadedAt = Date.now();
@@ -458,10 +462,13 @@
         new CustomEvent("dashboard:trends-updated", { detail: { points: trend.points } })
       );
     } catch (err) {
+      if (requestId !== trend.requestId) return;
       trend.error = `No se pudo leer el historial (${err.message}).`;
     } finally {
-      trend.loading = false;
-      render();
+      if (requestId === trend.requestId) {
+        trend.loading = false;
+        render();
+      }
     }
   }
 
