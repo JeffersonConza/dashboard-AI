@@ -2501,6 +2501,17 @@ summary:focus-visible,
   border: 1px solid var(--badge-ok-border);
 }
 
+/* Límite ampliado que anuncia Claude Code ("2x") */
+.limit-multiplier {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.06rem 0.42rem;
+}
+
 /* Chips de modelos en Antigravity */
 .models-chips {
   display: flex;
@@ -3615,4 +3626,55 @@ summary:focus-visible,
   margin-top: 0.6rem;
   font-size: 0.8rem;
   color: var(--text);
+}
+
+/* ---- Impresión / PDF ----
+   Sin controles ni comandos (llevan los IDs de sesión), con las barras en color
+   y sin partir tarjetas entre páginas. app.js pasa al tema claro. */
+@media print {
+  *,
+  *::before,
+  *::after {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    transition: none !important;
+    animation: none !important;
+  }
+
+  .topbar-actions,
+  .lumina-companion,
+  .next-auto-box,
+  .command-chip,
+  .modal-backdrop,
+  .trend-download,
+  .provider-header .btn,
+  .btn-mini,
+  .segmented,
+  .disclosure:not([open]),
+  #btn-refresh-next {
+    display: none !important;
+  }
+
+  body { background: #fff; zoom: 0.85; }
+  .app-shell { max-width: none; padding: 0; }
+  /* Una hoja vertical mide menos de 860 px: sin esto caería en el diseño móvil */
+  .panels-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
+  .stats-kpis-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .provider-card { padding: 0.9rem; gap: 0.75rem; }
+  .session-metrics-strip:not(.cols-3) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+  .provider-card,
+  .next-reset-bar,
+  .stats-card,
+  .overview-strip {
+    break-inside: avoid;
+    box-shadow: none;
+  }
+
+  /* El año entero cabe en la hoja en vez de quedar tras un scroll */
+  .heatmap-scroll { overflow: visible; }
+  .heatmap-layout { display: grid; }
+  .heatmap-months,
+  .heatmap-grid { grid-template-columns: repeat(var(--hm-cols, 52), minmax(0, 1fr)); gap: 2px; }
+  .heatmap-grid .heatmap-cell { width: auto; }
 }

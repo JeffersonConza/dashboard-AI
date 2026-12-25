@@ -2910,6 +2910,17 @@ def test_antigravity_uses_last_panel_and_ignores_conversation(monkeypatch) -> No
     monkeypatch.setattr(collectors, "capture_cli_usage", _fake_capture(loading, ok=True))
     assert collectors.collect_antigravity("", "")["ok"] is False
 
+    # Solo hay un panel viejo: el nuevo todavía no se ha abierto
+    old = _agy_panel(5) + "respuesta del asistente\n> /usage\n? for shortcuts\n"
+    monkeypatch.setattr(collectors, "capture_cli_usage", _fake_capture(old, ok=True))
+    snap = collectors.collect_antigravity("", "")
+    assert snap["ok"] is False and snap["parsed"]["groups"] == []
+
+    # Pantalla real: bajo el pie queda la línea de estado del CLI
+    real = _agy_panel(80) + "\n? for shortcuts            Gemini\n"
+    monkeypatch.setattr(collectors, "capture_cli_usage", _fake_capture(real, ok=True))
+    assert collectors.collect_antigravity("", "")["ok"] is True
+
     # Sin panel no se leen cuotas ni se guarda la conversación
     chat = "GEMINI MODELS\nWeekly Limit Remaining\n[██] 5%\ntexto privado\n"
     monkeypatch.setattr(collectors, "capture_cli_usage", _fake_capture(chat, ok=False))
@@ -3152,3 +3163,30 @@ def test_elevenlabs_failure_keeps_last_credits() -> None:
     # Varios fallos seguidos: la fecha sigue siendo la del dato bueno
     assert keep({**bad, "captured_at": "2027-01-10T12:00:00+00:00"}, first)["parsed"] == first["parsed"]
     assert keep(good, first) == good and keep(None, good) is None and keep(bad, None) == bad
+
+
+def test_limit_multiplier_keeps_series_and_label() -> None:
+    import shutil
+    import subprocess
+    from pathlib import Path
+
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node no disponible")
+    app_js = Path(__file__).resolve().parent / "static" / "app.js"
+    labels = ["Current session · 2x", "Current week (all models) · 1.5x", "Current week (Opus) · 2x", "Current session"]
+    script = f"""
+require({json.dumps(str(app_js))});
+const f = globalThis.__dashboardFormatters;
+console.log(JSON.stringify({json.dumps(labels)}.map((label) =>
+  [f.limitMultiplier({{ label }}), f.standardizeLimitLabel({{ label }}), f.historyKey("claude", "", {{ label }})])));
+"""
+    out = subprocess.run([node, "-e", script], capture_output=True, text=True, check=False)
+    assert out.returncode == 0, out.stderr
+    rows = json.loads(out.stdout)
+    assert [r[0] for r in rows] == ["2x", "1,5x", "2x", ""]
+    assert [r[1] for r in rows] == [
+        "Límite de 5 horas", "Límite semanal", "Límite semanal (Opus)", "Límite de 5 horas",
+    ]
+    # La marca no abre una serie nueva en el historial
+    assert [r[2] for r in rows] == [f"claude:claude-code:{collectors._history_kind(x)}" for x in labels]

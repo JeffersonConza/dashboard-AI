@@ -46,6 +46,8 @@ Abre tu navegador en `http://localhost:8080`.
 - **Resumen superior (KPI)**: cuota de 5 horas más baja (cuál es y cuándo se reinicia), ritmo semanal (si vas holgado o ajustado respecto al tiempo transcurrido), tokens totales y racha de Claude Code. Cada tarjeta avisa si su dato viene de una captura fallida o es más antiguo de lo esperado.
 - **Tendencia de cuotas**: gráfico del % disponible de cada límite (5 horas y semanal) en las últimas 24 h o 7 días, con tooltip al pasar el cursor y tabla de datos. Se alimenta del historial local `.cache/history.jsonl` (una línea por captura correcta, solo números; se recorta a 30 días).
 - **Predicción de agotamiento**: si al ritmo reciente un límite se acaba antes de reiniciarse, su barra lo indica («A este ritmo se agota hacia las 4:30 pm»). Usa los últimos 90 min para los límites de 5 horas y las últimas 24 h para los semanales; sin datos suficientes no muestra nada.
+- **Imprimir o guardar en PDF**: sale en tema claro, sin botones ni comandos (así no aparecen los IDs de sesión) y con las tarjetas sin cortar.
+- **Límites ampliados**: si Claude Code marca un límite con «2x», la tarjeta lo muestra junto a su nombre.
 - **Exportar historial**: en **Tendencia de cuotas → Ver tabla de datos** se descargan los últimos 30 días en CSV.
 - **Actividad de Claude Code**: mapa de calor, rachas, sesiones y tokens acumulados de la pestaña Stats de `/usage`, además del desglose por modelo, consejos y tablas «% del uso» (p. ej. Skills).
 - **Créditos de ElevenLabs (opcional)**: si el CLI `elevenlabs` está instalado y con sesión iniciada, una tarjeta muestra los créditos del mes, el % disponible y cuándo se reinician. Se consulta como mucho una vez por hora (su botón **Actualizar** lo hace al momento) y solo se guardan plan, créditos y fecha de reinicio. Si una consulta falla, mantiene el último dato con su fecha. Avisa por debajo del 10 % si activas las notificaciones; no entra en la barra del límite más ajustado, la tendencia ni los consejos de Lumina.
@@ -131,7 +133,8 @@ Los IDs admiten hasta 128 caracteres: letras, números, `.`, `_`, `:` y `-`. No 
 Si se pide una actualización mientras otra del mismo CLI está en curso, se espera
 a esa captura en lugar de lanzar una segunda.
 
-La sesión reanudada de Claude Code puede contener en su historial textos del propio
+En Antigravity solo vale el panel que termina en `esc Close` al pie de la pantalla; uno
+viejo que siga en el historial se ignora. La sesión reanudada de Claude Code puede contener en su historial textos del propio
 panel (`% used`, `esc to close`…). Por eso la captura solo lee el panel anclado al pie
 de la pantalla e ignora lo que hay encima.
 

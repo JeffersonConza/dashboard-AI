@@ -225,6 +225,12 @@
     return m ? m[1].trim().replace(/\s+only$/i, "") : null;
   }
 
+  // "Current session · 2x" -> "2x": Claude Code marca así un límite ampliado
+  function limitMultiplier(lim) {
+    const m = /·\s*(\d+(?:\.\d+)?)\s*[x×]\s*$/i.exec(lim?.label || "");
+    return m ? `${m[1].replace(".", ",")}x` : "";
+  }
+
   function standardizeLimitLabel(lim) {
     const raw = typeof lim === "string" ? lim : lim?.label || "";
     const disp = typeof lim === "string" ? "" : lim?.display_label || "";
@@ -1362,7 +1368,7 @@
     );
   }
 
-  function renderProgressBar({ title, remainingPct, usedPct, resetText, paceInfo = null, elapsedLabel = "", forecast = "" }) {
+  function renderProgressBar({ title, remainingPct, usedPct, resetText, paceInfo = null, elapsedLabel = "", forecast = "", multiplier = "" }) {
     const tone = toneClass(remainingPct);
     const num = Number(remainingPct);
     const known = remainingPct !== null && remainingPct !== undefined && Number.isFinite(num);
@@ -1385,7 +1391,11 @@
     return `
       <div class="limit-row">
         <div class="limit-top">
-          <span class="limit-name">${escapeHtml(title)}</span>
+          <span class="limit-name">${escapeHtml(title)}${
+            multiplier
+              ? ` <span class="limit-multiplier" title="Claude Code indica «${escapeHtml(multiplier)}» en este límite">${escapeHtml(multiplier)}</span>`
+              : ""
+          }</span>
           <span class="limit-stats">
             <span class="limit-avail tone-${tone}">${formatPct(remainingPct)} disponible</span>
             <span class="limit-used">(${formatPct(usedPct)} usado)</span>
@@ -1703,6 +1713,7 @@
             paceInfo,
             elapsedLabel,
             forecast: forecastText("claude", "", lim, resetInfo),
+            multiplier: limitMultiplier(lim),
           });
         })
         .join("");
@@ -2945,6 +2956,17 @@
       applyTheme(next, true, true);
     });
 
+    // Imprimir siempre en claro: el tema oscuro gasta tinta y se lee mal en papel
+    let themeBeforePrint = null;
+    window.addEventListener("beforeprint", () => {
+      themeBeforePrint = getCurrentTheme();
+      document.documentElement.dataset.theme = "light";
+    });
+    window.addEventListener("afterprint", () => {
+      if (themeBeforePrint) document.documentElement.dataset.theme = themeBeforePrint;
+      themeBeforePrint = null;
+    });
+
     // Seguir al sistema mientras el usuario no haya elegido un tema explícito
     const systemDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)");
     if (systemDark && systemDark.addEventListener) {
@@ -3111,6 +3133,7 @@
       sanitizeRawPanel,
       getLimitWindowMs,
       limitKind,
+      limitMultiplier,
       sortLimits,
       translateStatValue,
       collectLimitEntries,

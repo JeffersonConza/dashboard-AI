@@ -888,6 +888,21 @@ def parse_antigravity_usage(
     }
 
 
+def antigravity_panel_ready(text: str) -> bool:
+    """Indica si el último panel "Models & Quota" es el abierto y ya tiene cuotas.
+
+    El panel abierto acaba en "... esc Close" y debajo solo queda la línea de
+    estado del CLI. Un panel viejo del historial tiene más texto después.
+    """
+    start = text.rfind("Models & Quota")
+    if start == -1:
+        return False
+    lines = [line for line in text[start:].splitlines() if line.strip()]
+    return any("esc close" in line.lower() for line in lines[-2:]) and any(
+        _PERCENT_RE.search(line) for line in lines
+    )
+
+
 def collect_antigravity(conversation_id: str, workdir: str) -> dict[str, Any]:
     """Captura y parsea el estado de /usage de Antigravity CLI."""
     conversation_id = (conversation_id or "").strip()
@@ -907,9 +922,7 @@ def collect_antigravity(conversation_id: str, workdir: str) -> dict[str, Any]:
         return "Models & Quota" in text
 
     def done_check(text: str, _elapsed: float) -> bool:
-        # El porcentaje debe aparecer DENTRO del panel, no en el historial previo
-        idx = text.rfind("Models & Quota")
-        return idx != -1 and bool(_PERCENT_RE.search(text, idx))
+        return antigravity_panel_ready(text)
 
     cap = capture_cli_usage(
         cmd=cmd,
@@ -924,7 +937,7 @@ def collect_antigravity(conversation_id: str, workdir: str) -> dict[str, Any]:
     )
 
     # Sin panel, la pantalla es solo conversación: no hay cuotas que leer en ella
-    panel_text = cap["screen"] if panel_open_check(cap["screen"]) else ""
+    panel_text = cap["screen"] if antigravity_panel_ready(cap["screen"]) else ""
     parsed = parse_antigravity_usage(panel_text, cap["pre_screen"])
     if cap["ok"] and not parsed["groups"]:
         cap["ok"] = False
