@@ -30,6 +30,9 @@ claude_code.txt
 *.txt
 !requirements.txt
 
+# Personal notes (thesis, mentorship, IDs): never publish
+algunos_md/
+
 # Draft screenshots directory (Vista.png in root is the public asset)
 Vista/
 
