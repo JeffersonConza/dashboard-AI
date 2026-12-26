@@ -84,6 +84,12 @@
     };
   }
 
+  function isSecondarySeries(s) {
+    return Boolean(
+      s && typeof s.key === "string" && s.key.startsWith("antigravity:claude-and-gpt-models:")
+    );
+  }
+
   // Agrupa las capturas en series {key, name, slot, shape, kind, pts:[{t, v}]}
   function buildSeries(points) {
     const map = new Map();
@@ -365,12 +371,15 @@
       return;
     }
 
+    const chartSeries = series.filter((s) => !isSecondarySeries(s));
+    const plotted = chartSeries.length ? chartSeries : series;
+
     // El eje llega hasta la última captura aunque el reloj vaya algo atrasado:
     // si no, la leyenda mostraría un valor que no aparece en el gráfico.
-    const latest = Math.max(...series.map((s) => s.pts[s.pts.length - 1]?.t || 0));
+    const latest = Math.max(...plotted.map((s) => s.pts[s.pts.length - 1]?.t || 0));
     const t1 = Math.max(Date.now(), latest);
     const t0 = t1 - RANGES[trend.range] * 3600 * 1000;
-    const charts = CHARTS.map((c) => ({ chart: c, series: series.filter((s) => c.kinds(s.kind)) }))
+    const charts = CHARTS.map((c) => ({ chart: c, series: plotted.filter((s) => c.kinds(s.kind)) }))
       .filter((c) => c.series.length)
       .map((c) => renderChart(c.chart, c.series, t0, t1))
       .join("");
@@ -380,7 +389,7 @@
 
     body.querySelectorAll(".trend-chart").forEach((fig) => {
       const chart = CHARTS.find((c) => c.id === fig.dataset.chart);
-      bindHover(fig, series.filter((s) => chart.kinds(s.kind)), t0, t1);
+      bindHover(fig, plotted.filter((s) => chart.kinds(s.kind)), t0, t1);
     });
   }
 
@@ -502,6 +511,6 @@
   if (typeof document !== "undefined") {
     document.addEventListener("DOMContentLoaded", init);
   } else if (typeof globalThis !== "undefined") {
-    globalThis.__dashboardTrends = { buildSeries, splitSegments, tableRows, timeTicks, describeSeries, formatPct };
+    globalThis.__dashboardTrends = { buildSeries, splitSegments, tableRows, timeTicks, describeSeries, formatPct, isSecondarySeries };
   }
 })();

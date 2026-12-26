@@ -3529,6 +3529,52 @@ summary:focus-visible,
   margin-top: 0.4rem;
 }
 
+/* ---- Grupo secundario plegado (Modelos Claude y GPT de Antigravity) ---- */
+.secondary-group-disclosure {
+  margin-top: 0.75rem;
+}
+
+.secondary-group-summary {
+  gap: 0.5rem;
+}
+
+.secondary-group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.65rem;
+  min-width: 0;
+}
+
+.secondary-group-title {
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.055em;
+  color: var(--text-muted);
+}
+
+.secondary-group-pills {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.secondary-group-pill {
+  font-size: 0.7rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-faint);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.05rem 0.46rem;
+}
+
+.secondary-group-disclosure .disclosure-body {
+  gap: 0.65rem;
+}
+
 /* ---- Preferencias de este navegador (modal) ---- */
 .modal-prefs {
   border: 1px solid var(--border);

@@ -834,9 +834,9 @@ def test_lumina_interactive_features() -> None:
     lumina_js = (root / "static" / "lumina.js").read_text(encoding="utf-8")
 
     # 1. Versionado y estructura en HTML
-    assert "/static/styles.css?v=18" in index_html
+    assert "/static/styles.css?v=19" in index_html
     assert "/static/lumina.js?v=17" in index_html
-    assert "/static/app.js?v=18" in index_html
+    assert "/static/app.js?v=19" in index_html
     assert 'id="lumina-companion"' in index_html
     assert 'id="lumina-creature"' in index_html
     assert 'id="lumina-accessory"' in index_html
@@ -1154,7 +1154,7 @@ const vistaSnaps = {
 const perGroupAdvice = f.generateLuminaAdvice(vistaSnaps, nowDate);
 assert.ok(perGroupAdvice.includes("Antigravity · Gemini"), perGroupAdvice);
 assert.ok(perGroupAdvice.includes("3,2%"), perGroupAdvice);
-assert.ok(perGroupAdvice.includes("Antigravity · Claude y GPT (100%)"), perGroupAdvice);
+assert.ok(!perGroupAdvice.includes("Claude y GPT"), perGroupAdvice);
 assert.ok(perGroupAdvice.includes("Claude Code (90%)"), perGroupAdvice);
 
 // 12. Acciones de buildLuminaAdvice y niveles de computeLuminaStatus
@@ -1876,7 +1876,7 @@ def test_trend_section_and_script_are_served() -> None:
     client = TestClient(app)
     html = client.get("/").text
     assert 'id="trend-section"' in html
-    assert "/static/trends.js?v=17" in html
+    assert "/static/trends.js?v=18" in html
     js = client.get("/static/trends.js")
     assert js.status_code == 200
     assert "/api/history" in js.text
@@ -3190,3 +3190,102 @@ console.log(JSON.stringify({json.dumps(labels)}.map((label) =>
     ]
     # La marca no abre una serie nueva en el historial
     assert [r[2] for r in rows] == [f"claude:claude-code:{collectors._history_kind(x)}" for x in labels]
+
+
+def test_secondary_agy_group_is_deprioritized() -> None:
+    import subprocess
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent
+    app_js = root / "static" / "app.js"
+    trends_js = root / "static" / "trends.js"
+    styles_css = (root / "static" / "styles.css").read_text(encoding="utf-8")
+    app_js_text = app_js.read_text(encoding="utf-8")
+
+    assert ".secondary-group-disclosure" in styles_css
+    assert "secondary-group-disclosure" in app_js_text
+
+    node_script = r"""
+const assert = require("assert");
+require(process.argv[1]);
+require(process.argv[2]);
+const f = globalThis.__dashboardFormatters;
+const tr = globalThis.__dashboardTrends;
+
+assert.strictEqual(f.isSecondaryAgyGroup("CLAUDE AND GPT MODELS"), true);
+assert.strictEqual(f.isSecondaryAgyGroup("Modelos Claude y GPT"), true);
+assert.strictEqual(f.isSecondaryAgyGroup("GEMINI MODELS"), false);
+
+const cap = "2026-12-25T23:06:00-05:00";
+const now = new Date("2026-12-25T23:14:00-05:00");
+const snaps = {
+  antigravity: {
+    ok: true,
+    captured_at: cap,
+    parsed: {
+      groups: [
+        {
+          name: "GEMINI MODELS",
+          limits: [
+            { label: "Five Hour Limit Remaining", remaining_pct: 75.4, reset_text: "Refreshes in 52m" },
+            { label: "Weekly Limit Remaining", remaining_pct: 42, reset_text: "Refreshes in 2d 16h" },
+          ],
+        },
+        {
+          name: "CLAUDE AND GPT MODELS",
+          limits: [
+            { label: "Weekly Limit Remaining", remaining_pct: 0, used_pct: 100, reset_text: "Refreshes in 1d 14h" },
+          ],
+        },
+      ],
+    },
+  },
+  claude: {
+    ok: true,
+    captured_at: cap,
+    parsed: {
+      limits: [
+        { label: "Current session · 2x", remaining_pct: 82, reset_text: "Resets 11:40pm (America/Bogota) · 4h 26m of 5h", window_elapsed_pct: 88.7 },
+        { label: "Current week (all models) · 2x", remaining_pct: 67, reset_text: "Resets Dec 31, 6pm (America/Bogota) · day 2 of 7", window_elapsed_pct: 28.6 },
+      ],
+    },
+  },
+};
+
+// 1. El 0% de Claude y GPT no domina foco, título ni notificaciones
+const focus = f.computeQuotaFocus(snaps, now);
+assert.strictEqual(focus.state, "focus");
+assert.strictEqual(focus.groupName, "Modelos Gemini");
+assert.strictEqual(focus.remainingPct, 42);
+assert.strictEqual(focus.level, "warn");
+assert.ok(!f.computeDocumentTitle(focus).includes("Claude y GPT"));
+
+const diff = f.diffCriticalLimits(snaps, [], now.getTime());
+assert.deepStrictEqual(diff.fresh, []);
+assert.deepStrictEqual(diff.notified, []);
+
+// 2. Lumina y el resumen inferior no se ponen críticos/ajustados por Claude y GPT
+const status = f.computeLuminaStatus(snaps, now);
+assert.notStrictEqual(status.level, "critical");
+assert.strictEqual(status.where, "Antigravity · Gemini");
+const advice = f.generateLuminaAdvice(snaps, now);
+assert.ok(!advice.includes("Claude y GPT"), advice);
+
+const kpis = Object.fromEntries(f.computeOverviewKpis(snaps, { auto_refresh_seconds: 900 }, now).map((x) => [x.key, x]));
+assert.strictEqual(kpis.pace.note, "Claude Code");
+assert.notStrictEqual(kpis.pace.value, "Ajustado");
+
+// 3. Tendencia: la serie de Claude y GPT se identifica como secundaria
+assert.strictEqual(tr.isSecondarySeries({ key: "antigravity:claude-and-gpt-models:weekly" }), true);
+assert.strictEqual(tr.isSecondarySeries({ key: "antigravity:claude-and-gpt-models:five_hour" }), true);
+assert.strictEqual(tr.isSecondarySeries({ key: "antigravity:gemini-models:weekly" }), false);
+assert.strictEqual(tr.isSecondarySeries({ key: "claude:claude-code:weekly" }), false);
+"""
+    res = subprocess.run(
+        ["node", "-e", node_script, str(app_js), str(trends_js)],
+        capture_output=True,
+        text=True,
+        env=dict(os.environ, TZ="America/Bogota"),
+        check=False,
+    )
+    assert res.returncode == 0, res.stderr or res.stdout

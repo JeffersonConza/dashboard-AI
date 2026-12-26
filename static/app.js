@@ -252,6 +252,12 @@
     }
   }
 
+  // Grupo secundario de baja prioridad dentro de Antigravity (poca cuota, no
+  // debe disparar alertas críticas ni dominar el resumen o las gráficas).
+  function isSecondaryAgyGroup(groupName) {
+    return /claude\s*(?:and|y)\s*gpt/i.test(String(groupName || ""));
+  }
+
   function standardizeGroupName(name) {
     const raw = String(name || "").trim();
     const upper = raw.toUpperCase();
@@ -746,6 +752,7 @@
 
     if (agy && agy.parsed && Array.isArray(agy.parsed.groups)) {
       for (const grp of agy.parsed.groups) {
+        if (isSecondaryAgyGroup(grp.name)) continue;
         const groupName = standardizeGroupName(grp.name);
         for (const lim of grp.limits || []) {
           entries.push({
@@ -1226,6 +1233,7 @@
         if (!Number.isFinite(t) || t < cutoffMs || t > nowMs) continue;
         for (const s of rec.series || []) {
           if (typeof s?.remaining_pct !== "number" || !s?.key) continue;
+          if (s.key.startsWith("antigravity:claude-and-gpt-models:")) continue;
           if (!byKey.has(s.key)) {
             byKey.set(s.key, { key: s.key, pts: [] });
           }
@@ -1523,9 +1531,8 @@
 
     const groups = parsed.groups || [];
     if (groups.length) {
-      const blocks = groups.map((grp, gi) => {
-        const modelsLine = renderModelChips(grp.models || [], `agy-models-${gi}`);
-        const bars = sortLimits(grp.limits || [])
+      const renderGroupBars = (grp) =>
+        sortLimits(grp.limits || [])
           .map((lim) => {
             const resetInfo = parseResetInfo(lim.reset_text, snap.captured_at);
             const paceInfo = computePaceInfo(lim, resetInfo);
@@ -1539,6 +1546,13 @@
             });
           })
           .join("");
+
+      const primaryGroups = groups.filter((grp) => !isSecondaryAgyGroup(grp.name));
+      const secondaryGroups = groups.filter((grp) => isSecondaryAgyGroup(grp.name));
+
+      const blocks = primaryGroups.map((grp, gi) => {
+        const modelsLine = renderModelChips(grp.models || [], `agy-models-${gi}`);
+        const bars = renderGroupBars(grp);
         return `
           <div class="quota-group">
             <div class="group-header">
@@ -1548,6 +1562,33 @@
             ${bars}
           </div>
         `;
+      });
+
+      secondaryGroups.forEach((grp, si) => {
+        const modelsLine = renderModelChips(grp.models || [], `agy-sec-models-${si}`);
+        const bars = renderGroupBars(grp);
+        const pillsHtml = sortLimits(grp.limits || [])
+          .map((lim) => {
+            const kind = limitKind(lim);
+            const shortLbl =
+              kind === "five_hour" ? "5h" : /^weekly/.test(kind) ? "Semanal" : standardizeLimitLabel(lim);
+            return `<span class="secondary-group-pill">${escapeHtml(shortLbl)} ${escapeHtml(formatPct(lim.remaining_pct))}</span>`;
+          })
+          .join("");
+        blocks.push(`
+          <details class="disclosure secondary-group-disclosure" data-key="agy-secondary-${si}">
+            <summary class="secondary-group-summary">
+              <span class="secondary-group-head">
+                <span class="secondary-group-title">${escapeHtml(standardizeGroupName(grp.name))}</span>
+                ${pillsHtml ? `<span class="secondary-group-pills">${pillsHtml}</span>` : ""}
+              </span>
+            </summary>
+            <div class="disclosure-body">
+              ${modelsLine}
+              ${bars}
+            </div>
+          </details>
+        `);
       });
 
       const convTok = parsed.conversation_tokens;
@@ -2170,11 +2211,12 @@
     return String(Math.round(n));
   }
 
-  function collectLimitEntries(snapshots) {
+  function collectLimitEntries(snapshots, { includeSecondary = false } = {}) {
     const out = [];
     const agy = snapshots?.antigravity;
     const claude = snapshots?.claude;
     for (const grp of agy?.parsed?.groups || []) {
+      if (!includeSecondary && isSecondaryAgyGroup(grp.name)) continue;
       const groupName = standardizeGroupName(grp.name);
       for (const lim of grp.limits || []) {
         out.push({
@@ -3147,6 +3189,7 @@
       formatTokensEs,
       staleFlag,
       translateContribWindow,
+      isSecondaryAgyGroup,
       standardizeGroupName,
       standardizeLimitLabel,
       generateLuminaAdvice,
